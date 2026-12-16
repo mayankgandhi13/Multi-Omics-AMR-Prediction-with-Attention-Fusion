@@ -107,6 +107,9 @@ cd Multi-Omics-AMR-Prediction-with-Attention-Fusion
 # run all of Phase 1: env check -> download -> prepare -> baselines + CNNs (GPU) -> summary
 bash slurm/run_all.sh
 squeue -u $USER
+
+# Phase 4 on the Phase 2 tables: attention fusion (GPU) -> SHAP -> ablation (GPU) -> summary
+bash slurm/run_phase34.sh
 ```
 
 On Explorer every job runs inside one [Apptainer](https://apptainer.org) container image ([`container/amr.def`](container/amr.def)): Python, PyTorch with CUDA 12.6 and scikit-learn packed into a single file. The cluster's shared disks crawl through the thousands of small files in a conda env (an install ran out of its hour), but load one big file quickly. The first run builds the image (~6 min); later runs just check it. The image and data sit on `/scratch/$USER` (paths in [`slurm/common.sh`](slurm/common.sh)); if a `/scratch` purge wipes them, the next `run_all.sh` rebuilds both. Partition names (`short`, `gpu`) are in each `.sbatch` header; check `sinfo -s` if yours differ.
@@ -180,7 +183,7 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 │   ├── explain.py       # SHAP: signed per-prediction feature credit, global + per-sample
 │   └── ablation.py      # every non-empty subset of the omics sources, same folds
 ├── tests/               # pytest unit tests (encoding, splits, metrics, models, ablation)
-├── slurm/               # Explorer job scripts (setup, prepare, baselines, cnn, fusion, summary, run_all)
+├── slurm/               # Explorer job scripts (setup, prepare, baselines, cnn, fusion, explain, ablation, summary, run_all, run_phase34)
 ├── data/                # raw and processed data (not tracked)
 └── results/             # per-fold metrics, predictions, summary.csv
 ```
