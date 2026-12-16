@@ -8,7 +8,9 @@ set -euo pipefail
 DATA_DIR="${1:-${AMR_DATA_DIR:-data}}"
 RAW="$DATA_DIR/raw"
 # Pinned to a specific commit so the data can't silently change under us.
-URL="https://github.com/YunxiaoRen/ML-iAMR/raw/d7688c6b04ca930081a93777ec57b47bf12ff81e/Giessen_dataset.zip"
+# Use raw.githubusercontent.com directly: the github.com/.../raw/... form only
+# redirects here and is refused behind some proxies (HTTP 403).
+URL="https://raw.githubusercontent.com/YunxiaoRen/ML-iAMR/d7688c6b04ca930081a93777ec57b47bf12ff81e/Giessen_dataset.zip"
 
 if [ -f "$RAW/Giessen_dataset/cip_ctx_ctz_gen_multi_data.csv" ]; then
     echo "Data already in $RAW, skipping download."

@@ -14,6 +14,8 @@ dependencies:
   - scikit-learn
   - matplotlib
   - pyyaml
+  - shap        # SHAP explanations (src/explain.py)
+  - pytest      # unit tests (tests/)
   - pip
   - pip:
       - torch   # on Linux this wheel ships with CUDA, so it uses Explorer's GPUs as-is

@@ -1,6 +1,6 @@
 # Multi-Omics AMR Prediction with Attention Fusion
 
-> 🚧 **Status: Phase 1 (WGS baseline) code is in and tested locally.** Full runs on Northeastern's Explorer HPC are next. No reported results yet.
+> 🚧 **Status: Phases 1–4 are implemented; Phase 1 (WGS) and Phase 2 (pangenome / SNPs / combined) results are in `results/`.** The attention-fusion, SHAP and ablation code is written and tested; fusion/SHAP/ablation numbers, the rule-based baseline, and the transcriptomics branch are still to come. See the [Roadmap](#roadmap) for exactly what is run versus pending.
 
 Predicting antimicrobial resistance (AMR) in *E. coli* by combining whole-genome sequencing, pangenome gene content, and transcriptomics in a single explainable deep-learning model.
 
@@ -117,9 +117,28 @@ On Explorer every job runs inside one [Apptainer](https://apptainer.org) contain
 conda env create -f environment.yml && conda activate amr
 bash scripts/get_data.sh
 python -m src.prepare                                     # ~20 s
-python -m src.baselines --antibiotic CIP --split lineage
+python -m src.baselines --antibiotic CIP --split lineage --top 1000   # ~20 s
 python -m src.train_cnn --antibiotic CIP --split lineage --input fcgr
 python -m src.summarize
+pytest -q                                                 # unit tests, no data needed
+```
+
+**Running on a laptop CPU.** Almost all the wall time is inside scikit-learn's
+compiled solvers, not Python: on the Giessen data a single linear-SVM or
+logistic-regression fit over the full one-hot matrix (~244k columns) takes
+~40 s, and a full sweep is 30 such fits per antibiotic. The fix is the `--top K`
+flag, which selects the K features most linked to resistance *inside each
+training fold* before fitting: it turns a 15-minute run into ~20 s **and scores
+as well or better** (see the `onehot+top1000` rows in `results/summary.csv`).
+Prefer `--top 1000` on a laptop; drop it only for a full-feature run on
+Explorer. The CNNs and fusion model want a GPU — run those on Explorer.
+
+SHAP and the ablation study run on the Phase 2 datasets once they are built
+(`src.prepare_pangenome` / `src.prepare_snps` on Explorer):
+
+```bash
+python -m src.explain  --dataset pangenome --shortlist 1000 --plot   # per-drug SHAP
+python -m src.ablation --antibiotic CIP --split lineage              # genes / snps / fused
 ```
 
 ## How the code flows
@@ -148,12 +167,20 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 │   ├── encoding.py      # label, one-hot, FCGR
 │   ├── splits.py        # SNP distances, lineage families, CV folds
 │   ├── metrics.py       # AUROC, AUPRC, MCC, F1, VME, ME
-│   ├── models.py        # 1D CNN (paper replication), 2D FCGR CNN (future WGS branch)
-│   ├── prepare.py       # step 1
-│   ├── baselines.py     # step 2
-│   ├── train_cnn.py     # step 3
-│   └── summarize.py     # step 4
-├── slurm/               # Explorer job scripts (setup, prepare, baselines, cnn, summary, run_all)
+│   ├── models.py        # 1D CNN (paper replication), 2D FCGR CNN (WGS branch), AttentionFusion
+│   ├── prepare.py       # Phase 1 step 1: Giessen SNPs → dataset.npz
+│   ├── baselines.py     # LR / SVM / RF on any dataset (--top K for in-fold selection)
+│   ├── train_cnn.py     # 1D / 2D CNNs
+│   ├── summarize.py     # gather every *_metrics.csv → results/summary.csv
+│   ├── assembly_qc.py   # Phase 2: keep only whole, clean E. coli assemblies
+│   ├── prepare_pangenome.py  # Phase 2: Panaroo output → gene presence/absence table
+│   ├── prepare_snps.py  # Phase 2: Snippy calls → SNP table (and combined genes+SNPs)
+│   ├── top_features.py  # which genes/SNPs a Random Forest leans on, per drug
+│   ├── fusion.py        # Phase 4: attention fusion of genes + SNPs
+│   ├── explain.py       # SHAP: signed per-prediction feature credit, global + per-sample
+│   └── ablation.py      # every non-empty subset of the omics sources, same folds
+├── tests/               # pytest unit tests (encoding, splits, metrics, models, ablation)
+├── slurm/               # Explorer job scripts (setup, prepare, baselines, cnn, fusion, summary, run_all)
 ├── data/                # raw and processed data (not tracked)
 └── results/             # per-fold metrics, predictions, summary.csv
 ```
@@ -178,19 +205,28 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 
 ## Roadmap
 
+**Phase 1 — WGS baseline (done, results in `results/`)**
 - [x] Environment setup (conda on laptop, Apptainer container + SLURM scripts on Explorer)
 - [x] Data download and caching
 - [x] Lineage-aware cross-validation splits
 - [x] Encodings: label, one-hot, FCGR (SNP profile → 64×64 image)
 - [x] LR / SVM / RF baselines
 - [x] CNNs: 1D replication of the paper + 2D FCGR CNN
-- [ ] Run Phase 1 on Explorer and compare with Ren et al.
+- [x] Phase 1 results in `results/` (`baselines`, `cnn`, `summary.csv`); the random-vs-lineage gap in `summary.csv` is the generalization gap Ren et al. reported
+
+**Phase 2 — pangenome & reference SNPs (done, results in `results/`)**
+- [x] Assembly QC, Bakta annotation, Panaroo pangenome → gene presence/absence table
+- [x] SNP calling vs K-12 MG1655 (Snippy) on the same isolates
+- [x] Baselines on pangenome / SNPs / combined, with in-fold chi-squared feature selection
+- [x] Top-feature sanity check per drug (`src/top_features.py`)
+
+**Phase 3–4 — fusion & interpretation (code written and unit-tested; awaiting full runs)**
+- [x] Attention fusion network (`src/fusion.py`, `src/models.py::AttentionFusion`)
+- [x] SHAP analysis (`src/explain.py`) — global + per-sample feature attribution, to check whether top features match known AMR genes/SNPs
+- [x] 7-model ablation driver (`src/ablation.py`) — every non-empty subset of the omics sources
+- [ ] Run fusion / SHAP / ablation on Explorer and report the numbers
 - [ ] Rule-based baseline (AMRFinderPlus / ResFinder)
-- [ ] Pangenome branch: Bakta → Panaroo → MLP
 - [ ] Transcriptomics branch (needs isolates with paired genome + RNA-seq + phenotype)
-- [ ] Attention fusion network
-- [ ] SHAP analysis
-- [ ] 7-model ablation study
 
 ## Author
 
