@@ -13,8 +13,9 @@ towards susceptible", and read one isolate's verdict feature by feature.
 
 What it writes to results/:
   <dataset>[_top<K>]_shap.csv   global ranking per drug: mean |SHAP| (how much a
-                                feature sways predictions), the signed mean (which
-                                way), and how common it is among resistant (in_R)
+                                feature sways predictions), the mean SHAP among
+                                isolates that carry it (which way it pushes when
+                                present), and how common it is among resistant (in_R)
                                 vs susceptible (in_S) isolates.
   <dataset>[_top<K>]_shap.png   a bar chart of the top features per drug (--plot).
 
@@ -112,15 +113,22 @@ def main():
         model = make_model(args.model, cfg["seed"]).fit(X, y)
         sv = shap_for_resistance(model, X)                 # (isolates, kept features)
         mean_abs = np.abs(sv).mean(axis=0)                 # overall sway of each feature
-        mean_signed = sv.mean(axis=0)                      # which way, on average
+        # Which way does a feature push *when it is there*? Averaging SHAP over
+        # every isolate gets this backwards for rare genes: the many isolates
+        # without aac(3)-IId each get a small nudge towards "susceptible", and
+        # that crowd outvotes the few carriers who get a big push towards
+        # "resistant". So we ask only the carriers.
+        present = X == 1
+        n_present = present.sum(axis=0)
+        when_present = np.where(n_present > 0, (sv * present).sum(axis=0) / np.maximum(n_present, 1), 0.0)
 
         order = np.argsort(mean_abs)[::-1][:args.top]
         for rank, i in enumerate(order, 1):
             rows.append({
                 "antibiotic": ab, "rank": rank,
                 "mean_abs_shap": round(float(mean_abs[i]), 4),
-                "mean_signed_shap": round(float(mean_signed[i]), 4),
-                "pushes": "resistant" if mean_signed[i] >= 0 else "susceptible",
+                "shap_when_present": round(float(when_present[i]), 4),
+                "pushes": "resistant" if when_present[i] >= 0 else "susceptible",
                 "in_R": round(float(X[y == 1, i].mean()), 2),
                 "in_S": round(float(X[y == 0, i].mean()), 2),
                 "feature": str(names[kept[i]])[:120],
