@@ -230,5 +230,5 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 
 ## Author
 
-**Mayank Gandhi**, MS Bioinformatics, Northeastern University
+**Mayank Gandhi**
 [LinkedIn](https://www.linkedin.com/in/mayankgandhi0713) · [GitHub](https://github.com/mayankgandhi13)
