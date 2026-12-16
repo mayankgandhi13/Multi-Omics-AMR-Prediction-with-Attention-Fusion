@@ -62,7 +62,14 @@ def shap_for_resistance(model, X):
     we normalise everything to one 2D array pointing at class 1 (resistant).
     """
     if isinstance(model, RandomForestClassifier):
-        values = shap.TreeExplainer(model).shap_values(X)
+        # "interventional": credit is measured against 100 reference isolates.
+        # The default "path-dependent" shortcut gave nonsense on the SNP table
+        # (SHAP values summing to 2-85 for a probability between 0 and 1, on
+        # most isolates); this way is exact there and only ~6 min per drug.
+        background = shap.sample(X, 100, random_state=0)
+        explainer = shap.TreeExplainer(model, data=background, feature_perturbation="interventional",
+                                       model_output="probability")
+        values = explainer.shap_values(X)
         values = np.asarray(values)
         if values.ndim == 3:        # (isolates, features, classes)
             return values[:, :, 1]
