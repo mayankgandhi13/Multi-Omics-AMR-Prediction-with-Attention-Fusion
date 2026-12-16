@@ -28,9 +28,16 @@ done
 
 fus=$(sbatch --parsable slurm/fusion.sbatch)
 exp=$(sbatch --parsable --dependency=afterok:$fus slurm/explain.sbatch)
-abl=$(sbatch --parsable --dependency=afterok:$exp slurm/ablation.sbatch)
-summ=$(sbatch --parsable --dependency=afterok:$abl slurm/summarize.sbatch)
 
-echo "Submitted: fusion=$fus  explain=$exp  ablation=$abl  summary=$summ"
+# Explorer's gpu QOS lets one user have at most 8 GPU tasks in the queue, and
+# fusion's 8 tasks fill every slot, so ablation can't even be submitted yet.
+# A tiny CPU "launcher" job waits for fusion to clear out, then submits
+# ablation and the summary: like holding the next booking until the table frees up.
+launch=$(sbatch --parsable --dependency=afterok:$fus --job-name=amr-phase34-launch \
+    --partition=short --cpus-per-task=1 --mem=1G --time=00:10:00 --output=logs/%x_%j.out \
+    --wrap="abl=\$(sbatch --parsable --dependency=afterok:$exp slurm/ablation.sbatch) && \
+            echo ablation=\$abl && sbatch --dependency=afterok:\$abl slurm/summarize.sbatch")
+
+echo "Submitted: fusion=$fus  explain=$exp  launcher=$launch (submits ablation + summary once fusion is done)"
 echo "Watch:     squeue -u $USER"
 echo "Logs:      tail -f logs/<job>.out"
