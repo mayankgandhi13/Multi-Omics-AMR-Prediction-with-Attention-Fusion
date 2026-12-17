@@ -32,21 +32,36 @@ import pandas as pd
 from .data import get_labels, load_config, load_processed
 from .metrics import score
 
-# Which of AMRFinderPlus's drug classes count as evidence against each drug.
+# Which of AMRFinderPlus's drug labels count as evidence against each drug.
 # The tool reports a Class (broad, e.g. BETA-LACTAM) and a Subclass (narrow,
-# e.g. CEPHALOSPORIN); we match on whichever is more specific and present.
+# e.g. CEPHALOSPORIN, or a slash-list like AMIKACIN/KANAMYCIN/QUINOLONE/
+# TOBRAMYCIN). We split those lists and match the pieces, so aac(6')-Ib-cr
+# counts for ciprofloxacin as well as for the aminoglycosides.
 #
 # Being picky here matters. AMINOGLYCOSIDE alone would convict every isolate
 # carrying aph(3'')/strA, which inactivates streptomycin and leaves gentamicin
 # untouched: the wrong gene for the wrong drug, like blaming a car theft on
-# someone who owns a bicycle lock.
+# someone who owns a bicycle lock. Carbapenemases are in for the
+# cephalosporins, because an enzyme that chews through carbapenems makes short
+# work of cefotaxime too.
 DETERMINANTS = {
     "CIP": {"QUINOLONE", "FLUOROQUINOLONE", "CIPROFLOXACIN"},
-    "CTX": {"CEPHALOSPORIN", "CEFOTAXIME", "CEPHALOSPORIN/CEPHAMYCIN", "EXTENDED-SPECTRUM CEPHALOSPORIN"},
-    "CTZ": {"CEPHALOSPORIN", "CEFTAZIDIME", "CEPHALOSPORIN/CEPHAMYCIN", "EXTENDED-SPECTRUM CEPHALOSPORIN"},
-    "GEN": {"GENTAMICIN", "AMINOGLYCOSIDE/GENTAMICIN", "GENTAMICIN/KANAMYCIN/TOBRAMYCIN",
-            "AMIKACIN/GENTAMICIN/KANAMYCIN/TOBRAMYCIN", "GENTAMICIN/TOBRAMYCIN"},
+    "CTX": {"CEPHALOSPORIN", "CEFOTAXIME", "CARBAPENEM"},
+    "CTZ": {"CEPHALOSPORIN", "CEFTAZIDIME", "CARBAPENEM"},
+    "GEN": {"GENTAMICIN"},
 }
+
+# Hits that say nothing about whether *this* isolate is resistant:
+#
+# EFFLUX / MULTIDRUG  - pumps like acrF and mdtM that every E. coli owns. They
+#                       matter only when overexpressed, which a genome sequence
+#                       cannot show. Finding one is like finding a kettle in a
+#                       kitchen: true, and no evidence of anything.
+# blaEC*              - E. coli's own chromosomal AmpC. Present in 100% of the
+#                       isolates here, so a rule that counts it calls every
+#                       single isolate cephalosporin-resistant.
+IGNORED_CLASSES = {"EFFLUX", "MULTIDRUG"}
+INTRINSIC_PREFIXES = ("BLAEC",)
 
 
 def read_hits(folder, isolates):
@@ -69,24 +84,48 @@ def read_hits(folder, isolates):
     return hits, missing
 
 
+def _text(row, column):
+    """One cell, upper-cased, with AMRFinderPlus's 'NA' placeholder read as blank."""
+    value = str(row.get(column, "") or "").strip().upper()
+    return "" if value == "NA" else value
+
+
+def row_drug_words(row):
+    """
+    The drug words one hit stands for, or nothing if the hit proves nothing.
+
+    Subclass when it is filled in, Class otherwise, split on '/' so a
+    slash-list counts for each drug in it.
+    """
+    if _text(row, "type") != "AMR":                       # virulence and metal-stress hits
+        return set()
+    cls = _text(row, "class")
+    if cls in IGNORED_CLASSES:
+        return set()
+    symbol = _text(row, "element symbol") or _text(row, "gene symbol")
+    if symbol.startswith(INTRINSIC_PREFIXES):
+        return set()
+    label = _text(row, "subclass") or cls
+    return {word for word in label.split("/") if word}
+
+
 def labels_of(table):
-    """Every drug-class label a report mentions, upper-cased (Subclass if given, else Class)."""
+    """Every drug word a report's usable hits mention."""
     if table.empty:
         return set()
-    cls = table.get("class", pd.Series(dtype=str))
-    sub = table.get("subclass", pd.Series(dtype=str))
-    both = [s if s else c for c, s in zip(cls, sub)]
-    return {str(x).strip().upper() for x in both if str(x).strip()}
+    words = set()
+    for _, row in table.iterrows():
+        words |= row_drug_words(row)
+    return words
 
 
 def determinant_names(table, wanted):
     """The gene / mutation names behind a 'resistant' call, for the audit trail."""
     if table.empty:
         return ""
-    col = "element symbol" if "element symbol" in table.columns else "gene symbol"
-    names = [row[col] for _, row in table.iterrows()
-             if (str(row.get("subclass") or row.get("class", "")).strip().upper() in wanted)]
-    return ";".join(sorted(set(names)))
+    names = [str(row.get("element symbol") or row.get("gene symbol", "")).strip()
+             for _, row in table.iterrows() if row_drug_words(row) & wanted]
+    return ";".join(sorted(set(n for n in names if n)))
 
 
 def main():
