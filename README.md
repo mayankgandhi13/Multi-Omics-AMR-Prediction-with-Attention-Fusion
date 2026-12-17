@@ -279,7 +279,10 @@ Two caveats worth stating plainly. The rule is scored on every labelled isolate 
 - [x] Ablation driver (`src/ablation.py`) — every non-empty subset of the omics sources (3 variants today, 7 once transcriptomics exists)
 - [x] Fusion / SHAP / ablation run on Explorer (`bash slurm/run_phase34.sh`); numbers in [Results](#results-attention-fusion-ablation-and-shap-phase-4)
 - [x] Rule-based baseline (AMRFinderPlus) — [results above](#results-the-rule-based-yardstick-amrfinderplus); it beats the models on GEN, ties on CTX/CTZ, loses on CIP
-- [ ] Transcriptomics branch (needs isolates with paired genome + RNA-seq + phenotype)
+- [ ] Transcriptomics branch — cohort found, see [docs/transcriptomics_cohort.md](docs/transcriptomics_cohort.md):
+  Khaledi et al. 2020's 414 *P. aeruginosa* isolates have expression (GEO GSE123544), genomes
+  (SRA PRJNA526797) and S/R labels for four drugs, two of them ours (CIP, CTZ). A different
+  species, so a parallel study rather than extra rows; no *E. coli* cohort pairs all three.
 
 ## Author
 
