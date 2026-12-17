@@ -1,6 +1,6 @@
 # Multi-Omics AMR Prediction with Attention Fusion
 
-> 🚧 **Status: Phases 1–4 are implemented; Phase 1 (WGS) and Phase 2 (pangenome / SNPs / combined) results are in `results/`.** The attention-fusion, SHAP and ablation code is written and tested; fusion/SHAP/ablation numbers, the rule-based baseline, and the transcriptomics branch are still to come. See the [Roadmap](#roadmap) for exactly what is run versus pending.
+> 🚧 **Status: Phases 1, 2 and 4 are run, with results in `results/` (see [Results](#results-attention-fusion-ablation-and-shap-phase-4)).** Still to come: a rule-based baseline and the transcriptomics branch. See the [Roadmap](#roadmap) for what is run versus pending.
 
 Predicting antimicrobial resistance (AMR) in *E. coli* by combining whole-genome sequencing, pangenome gene content, and transcriptomics in a single explainable deep-learning model.
 
@@ -258,11 +258,11 @@ SNPs carry ciprofloxacin (a target-mutation drug); genes carry the three acquire
 - [x] Baselines on pangenome / SNPs / combined, with in-fold chi-squared feature selection
 - [x] Top-feature sanity check per drug (`src/top_features.py`)
 
-**Phase 3–4 — fusion & interpretation (code written and unit-tested; awaiting full runs)**
+**Phase 3–4 — fusion & interpretation (genome layers done; transcriptomics pending)**
 - [x] Attention fusion network (`src/fusion.py`, `src/models.py::AttentionFusion`)
 - [x] SHAP analysis (`src/explain.py`) — global + per-sample feature attribution, to check whether top features match known AMR genes/SNPs
-- [x] 7-model ablation driver (`src/ablation.py`) — every non-empty subset of the omics sources
-- [ ] Run fusion / SHAP / ablation on Explorer and report the numbers
+- [x] Ablation driver (`src/ablation.py`) — every non-empty subset of the omics sources (3 variants today, 7 once transcriptomics exists)
+- [x] Fusion / SHAP / ablation run on Explorer (`bash slurm/run_phase34.sh`); numbers in [Results](#results-attention-fusion-ablation-and-shap-phase-4)
 - [ ] Rule-based baseline (AMRFinderPlus / ResFinder)
 - [ ] Transcriptomics branch (needs isolates with paired genome + RNA-seq + phenotype)
 
