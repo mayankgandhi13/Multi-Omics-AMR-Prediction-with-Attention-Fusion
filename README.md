@@ -206,6 +206,41 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 - **[BV-BRC (PATRIC)](https://www.bv-brc.org)**: *E. coli* genomes with laboratory-measured AMR phenotypes
 - **[NCBI GEO / SRA](https://www.ncbi.nlm.nih.gov/geo)**: RNA-seq data
 
+## Results: attention fusion, ablation and SHAP (Phase 4)
+
+All on the Moradigaravand cohort (~1,900 isolates), the same folds as the Phase 2 baselines, mean over 5 folds. Every number below is in [`results/summary.csv`](results/summary.csv), [`results/fusion/`](results/fusion), [`results/ablation/`](results/ablation) and `results/*_shap.csv`. The lineage split is the honest one: families never straddle train and test.
+
+**Fusion vs the best plain model.** The fusion network ties a Random Forest on genes + top-1,000 SNPs, but doesn't beat it. Where it earns its keep is VME, the "smoke alarm silent during a fire" error:
+
+| Lineage split | Fusion AUROC | RF (genes + SNPs, top 1000) AUROC | Fusion VME | RF VME |
+|---|---|---|---|---|
+| CIP | 0.966 | 0.963 | **0.10** | 0.17 |
+| CTX | 0.959 | 0.967 | 0.13 | 0.13 |
+| CTZ | 0.927 | 0.940 | **0.15** | 0.27 |
+| GEN | 0.929 | 0.957 | **0.15** | 0.19 |
+
+The price is more false alarms (ME): fusion 0.03 / 0.04 / 0.12 / 0.12 vs RF 0.02 / 0.02 / 0.04 / 0.04 for CIP / CTX / CTZ / GEN. In other words, fusion leans towards calling "resistant" when unsure.
+
+**Whose evidence does the lead detective trust?** Mean attention weight on genes vs SNPs (lineage split): CIP 0.73 / 0.27, CTX 0.79 / 0.21, CTZ 0.69 / 0.31, GEN 0.85 / 0.15. Genes win everywhere, GEN most of all (one acquired gene, *aac(3)-IId*, does most of the work). The weights swing between folds (up to ±0.17 for CIP), so read them as a hint, not a verdict: an attention weight says how loud each witness is, not how right.
+
+**Ablation: does each layer pull its weight?** The same network fed one source or both (lineage AUROC):
+
+| | Genes only | SNPs only | Genes + SNPs |
+|---|---|---|---|
+| CIP | 0.857 | 0.957 | 0.962 |
+| CTX | 0.942 | 0.849 | 0.948 |
+| CTZ | 0.914 | 0.840 | 0.937 |
+| GEN | 0.934 | 0.790 | 0.933 |
+
+SNPs carry ciprofloxacin (a target-mutation drug); genes carry the three acquired-gene drugs. Fusing both clearly helps only for CTZ. Two runs of the identical model differ by up to ~0.01 AUROC (~0.1 MCC), so smaller gaps are noise.
+
+**SHAP: did the models learn biology?** Mostly, yes (Random Forest, top 1,000 features, interventional TreeSHAP):
+- CIP: *gyrA* D87N, *gyrA* S83L, *parC* S80I, the textbook quinolone mutations
+- CTX / CTZ: *blaCTX-M-15*, *mobQ*, *wbuC*
+- GEN: *aac(3)-IId* (plus *aac(3)-IIe/IIg* in the combined table)
+- SNP-only models for CTX/CTZ/GEN lean on *gyrA*/*parC* too. Those mutations don't touch cephalosporins or gentamicin; they most likely ride along in the same multidrug-resistant lineages, so the model is reading the family, not the mechanism.
+- Phase 1 (Giessen SNPs): the top features are anonymous positions more common in susceptible isolates, which look like lineage markers. That fits Phase 1's big drop on the lineage split.
+
 ## Roadmap
 
 **Phase 1 — WGS baseline (done, results in `results/`)**
