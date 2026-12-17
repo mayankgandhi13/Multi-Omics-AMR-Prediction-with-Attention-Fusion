@@ -1,0 +1,2 @@
+dataset,antibiotic,split,model,encoding,fold,auroc,auprc,mcc,f1,balanced_acc,vme,me,n_isolates,n_called_R
+rule_based,CTX,all,AMRFinderPlus,known determinants,0,0.9508785141922166,0.7950630690291698,0.854956252595497,0.884004884004884,0.9508785141922167,0.044854881266490766,0.053388090349075976,1840,440
