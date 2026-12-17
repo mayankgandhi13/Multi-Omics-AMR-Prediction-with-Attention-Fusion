@@ -241,6 +241,21 @@ SNPs carry ciprofloxacin (a target-mutation drug); genes carry the three acquire
 - SNP-only models for CTX/CTZ/GEN lean on *gyrA*/*parC* too. Those mutations don't touch cephalosporins or gentamicin; they most likely ride along in the same multidrug-resistant lineages, so the model is reading the family, not the mechanism.
 - Phase 1 (Giessen SNPs): the top features are anonymous positions more common in susceptible isolates, which look like lineage markers. That fits Phase 1's big drop on the lineage split.
 
+## Results: the rule-based yardstick (AMRFinderPlus)
+
+Before believing any model, check it against the book. [AMRFinderPlus](https://github.com/ncbi/amr) 4.2.7 (database 2026-10-29.1) read all 1,933 assemblies and listed the known resistance genes and point mutations it recognised; [`src/rule_based.py`](src/rule_based.py) then applies one blunt rule per drug: *carries a determinant known to hit this drug -> resistant*. No training, no folds.
+
+| Drug | Called R / truly R | MCC | VME | ME | Best ML model (lineage MCC) |
+|---|---|---|---|---|---|
+| CIP | 721 / 423 | 0.66 | **0.02** | 0.21 | 0.88 (fusion) |
+| CTX | 440 / 379 | 0.86 | 0.05 | 0.05 | 0.88 (RF, genes + SNPs) |
+| CTZ | 375 / 260 | 0.72 | 0.08 | 0.09 | 0.72 (RF, genes + SNPs) |
+| GEN | 268 / 282 | **0.94** | 0.08 | **0.01** | 0.77 (RF, genes + SNPs) |
+
+**The book wins gentamicin outright** (MCC 0.94 vs 0.77): resistance there is essentially one acquired enzyme family, *aac(3)*, and a catalogue lookup finds it with 8 false calls in 1,898 isolates. The ML models were solving an easier problem badly. **The cephalosporins are a tie.** **Ciprofloxacin is the one clear ML win** (0.66 vs 0.88), and the per-gene breakdown in `results/rule_based/CIP_predictions.csv` shows why: the rule convicts on *any* quinolone hit, so a lone *gyrA* S83L (530 calls, 119 of them susceptible) or the borderline *parE* I529L (273 calls, 78 susceptible) is enough. Resistance actually needs mutations to stack up, and that is exactly the kind of counting a model can learn and a yes/no lookup cannot.
+
+Two caveats worth stating plainly. The rule is scored on every labelled isolate at once, while the ML numbers are averages over held-out lineage folds, so the rule gets no error bars (it also never saw the labels, so it cannot overfit them). And the mapping from gene to drug is a judgement call: intrinsic *blaEC* (in 100% of these isolates), efflux pumps and virulence hits are ignored, or every isolate would be called cephalosporin-resistant. Those choices are in `DETERMINANTS` and `IGNORED_CLASSES` in [`src/rule_based.py`](src/rule_based.py), with tests in [`tests/test_rule_based.py`](tests/test_rule_based.py).
+
 ## Roadmap
 
 **Phase 1 — WGS baseline (done, results in `results/`)**
@@ -263,7 +278,7 @@ SNPs carry ciprofloxacin (a target-mutation drug); genes carry the three acquire
 - [x] SHAP analysis (`src/explain.py`) — global + per-sample feature attribution, to check whether top features match known AMR genes/SNPs
 - [x] Ablation driver (`src/ablation.py`) — every non-empty subset of the omics sources (3 variants today, 7 once transcriptomics exists)
 - [x] Fusion / SHAP / ablation run on Explorer (`bash slurm/run_phase34.sh`); numbers in [Results](#results-attention-fusion-ablation-and-shap-phase-4)
-- [ ] Rule-based baseline (AMRFinderPlus / ResFinder)
+- [x] Rule-based baseline (AMRFinderPlus) — [results above](#results-the-rule-based-yardstick-amrfinderplus); it beats the models on GEN, ties on CTX/CTZ, loses on CIP
 - [ ] Transcriptomics branch (needs isolates with paired genome + RNA-seq + phenotype)
 
 ## Author
