@@ -31,6 +31,19 @@ Labelled isolates per drug (S vs R, counted from the table itself): ciprofloxaci
 - No public *E. coli* cohort pairs clinical isolates' genomes with RNA-seq **and** susceptibility results. The large *E. coli* resources (the Liverpool 762-isolate set, the 11,087-isolate GEAR-base collection, the Moradigaravand cohort used here) are genome plus phenotype only.
 - The closest *E. coli* match is [Suzuki et al. 2014](https://doi.org/10.1038/ncomms6792) (GEO [GSE59408](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE59408), genomes in DDBJ `PRJDB2980`): 44 strains evolved in the laboratory under 11 antibiotics, with expression profiles and MICs. It is the right species with the wrong design: microarrays rather than RNA-seq, 44 laboratory strains rather than clinical isolates, and far too few to split by lineage.
 
+## Step 1 done: does expression alone predict resistance?
+
+Yes. `bash scripts/get_pseudomonas_data.sh` then `python -m src.prepare_rna` builds a 414 x 5,228 log2-CPM table (loci varying by at least 0.5 log2-CPM), and the usual three baselines on a random 5-fold split give:
+
+| Drug | Best AUROC | Best MCC | Model |
+|---|---|---|---|
+| Tobramycin | 0.95 | 0.78 | RF (AUROC), LR/SVM (MCC) |
+| Ciprofloxacin | 0.89 | 0.64 | LR |
+| Meropenem | 0.89 | 0.56 | RF (AUROC), LR (MCC) |
+| Ceftazidime | 0.80 | 0.48 | LR |
+
+Expression on its own is clearly informative, so the genome layers are worth adding. Two things to note before reading too much into it. **The split is random, not lineage-aware**, because families need the genomes; some of this score may be family resemblance rather than biology, exactly the gap Phase 1 measured. And **Random Forest on meropenem is a cautionary tale**: AUROC 0.89 with MCC 0.34, because it calls almost everything resistant (ME 0.79) on a cohort where 69% of labelled isolates are. A single headline number would have hidden that.
+
 ## Recommendation
 
-Do the cheap step first: build an expression-only dataset for the *P. aeruginosa* cohort and run the existing baselines on ciprofloxacin and ceftazidime. If expression carries real signal there, add the genome layers and run the full seven-variant ablation the README promises. If it does not, that is worth reporting too, and it cost a day.
+Step 1 is done and expression carries real signal, so step 2 is worth it: assemble the 414 genomes from SRA PRJNA526797 with the Phase 2 pipeline, build the gene and SNP tables, and run the full seven-variant ablation the README promises. That also brings lineage families, which is what makes these numbers trustworthy rather than merely encouraging.
