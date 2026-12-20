@@ -285,6 +285,7 @@ Two caveats worth stating plainly. The rule is scored on every labelled isolate 
   species, so a parallel study rather than extra rows; no *E. coli* cohort pairs all three.
   `scripts/get_pseudomonas_data.sh` + `src/prepare_rna.py` build it; expression alone gives
   AUROC 0.95 (TOB), 0.89 (CIP), 0.89 (MEM), 0.80 (CTZ) on a random split.
+  Run it on Explorer with `slurm/rna.sbatch` then `slurm/rna_baselines.sbatch`.
 - [ ] Assemble those 414 genomes (Phase 2 pipeline) for lineage families and the gene/SNP layers
 - [ ] Full seven-variant ablation once all three layers exist
 
