@@ -205,15 +205,40 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 
 ## Tech Stack
 
+Everything below is actually imported, pinned or invoked somewhere in this repo. Versions are the ones the container pins ([`container/amr.def`](container/amr.def), [`slurm/bio_images.sbatch`](slurm/bio_images.sbatch)).
+
+### Modelling and analysis
+
+| Area | Tools | Where |
+|---|---|---|
+| Languages | Python 3.11, Bash | throughout |
+| Deep learning | PyTorch 2.7.1 (CUDA 12.6) | [`src/models.py`](src/models.py), [`src/train_cnn.py`](src/train_cnn.py), [`src/fusion.py`](src/fusion.py) |
+| Classical ML | scikit-learn (LR, linear SVM, Random Forest, in-fold chi-squared / ANOVA selection) | [`src/baselines.py`](src/baselines.py) |
+| Explainability | SHAP (interventional TreeSHAP), matplotlib | [`src/explain.py`](src/explain.py) |
+| Arrays and tables | NumPy, pandas, SciPy, openpyxl, PyYAML | throughout |
+| Testing | pytest | [`tests/`](tests) |
+
+### Genomics (one BioContainers image per tool)
+
+| Tool | Version | Job |
+|---|---|---|
+| fastp | 1.4.0 | read trimming and QC |
+| Shovill | 1.4.2 | de novo assembly |
+| Bakta | 1.12.2 | annotation |
+| Panaroo | 1.8.0 | pangenome, gene presence/absence |
+| Snippy | 4.6.0 | SNP calling vs a reference (K-12 MG1655 / PA14) |
+| AMRFinderPlus | 4.2.7 (db 2026-10-29.1) | the rule-based yardstick |
+
+### Compute
+
 | Area | Tools |
 |---|---|
-| Languages | Python 3.11, Bash |
-| Deep learning | PyTorch |
-| Machine learning | scikit-learn |
-| Explainability | SHAP, matplotlib, seaborn |
-| Genomics | BioPython, Bakta, Panaroo, Snippy, AMRFinderPlus |
-| Transcriptomics | published GEO expression matrix (no read-level processing of its own) |
-| Data & compute | NumPy, pandas, conda, Apptainer, SLURM (Northeastern Explorer HPC) |
+| Cluster | SLURM on Northeastern Explorer; array jobs for per-isolate steps |
+| Containers | Apptainer, one `.sif` for the Python/PyTorch stack plus one per genomics tool |
+| Laptop env | conda ([`environment.yml`](environment.yml)) |
+| Data fetch | `curl`, NCBI E-utilities (`efetch`) for reference genomes |
+
+**Not used here**, despite being the usual suspects for a project like this: no Salmon, Bowtie2, featureCounts or DESeq2 (the expression layer starts from a published GEO matrix, so there is no read-level RNA processing); no Optuna (hyperparameters are fixed in [`config.yaml`](config.yaml)); no Snakemake or Nextflow (orchestration is plain SLURM scripts).
 
 ## Data Sources
 
