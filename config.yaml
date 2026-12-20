@@ -34,6 +34,19 @@ assembly_qc:
   max_contigs: 800      # more pieces than this = too shattered to trust
   min_n50: 20000        # half the genome sits in contigs at least this long
 
+# Phase 3 reuses the same pipeline on a second cohort, so the few things that
+# are really about the organism live here rather than being hard-coded.
+# P. aeruginosa genomes run ~6.3 Mb against E. coli's ~5 Mb, so the same
+# length window would throw every one of them away.
+cohorts:
+  khaledi:
+    organism: Pseudomonas aeruginosa
+    assembly_qc:
+      min_length: 5500000
+      max_length: 7800000
+      max_contigs: 800
+      min_n50: 20000
+
 pangenome:
   # Keep genes that vary: present in at least 1% and at most 99% of isolates.
   # Genes everyone has (core) or almost no one has can't tell isolates apart.

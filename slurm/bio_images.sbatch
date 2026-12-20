@@ -33,12 +33,13 @@ for name in "${!IMAGE_TAGS[@]}"; do
         echo "$name: pulled"
     fi
 done
-# Reference genome for SNP calling: E. coli K-12 MG1655, the same one Ren et al. used.
-REF="$MORAD_DIR/reference/MG1655.gbk"
+# Reference genome for SNP calling: K-12 MG1655 for the E. coli cohort, PA14
+# for the P. aeruginosa one (see REF_ACCESSION in common.sh).
+REF="$REF_FILE"
 if [ ! -s "$REF" ]; then
     mkdir -p "$(dirname "$REF")"
     curl -sS --fail --retry 5 -o "$REF.partial" \
-        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000913.3&rettype=gbwithparts&retmode=text"
+        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=$REF_ACCESSION&rettype=gbwithparts&retmode=text"
     mv "$REF.partial" "$REF"
 fi
 echo "Reference: $(head -1 "$REF" | cut -c1-60)"

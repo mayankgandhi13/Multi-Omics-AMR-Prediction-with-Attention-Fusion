@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1065" viewBox="0 0 1680 1065" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect width="1680" height="1065" fill="#ffffff"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8c98a4"/></marker></defs>
+<text x="40" y="46" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="21" fill="#1f2933" font-weight="700" text-anchor="start">Predicting antimicrobial resistance from multi-omics evidence</text>
+<text x="40" y="68" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" fill="#52606d" font-weight="normal" text-anchor="start">Three cohorts, one pipeline: raw data at the top, scored models at the bottom.</text>
+<rect x="196" y="92" width="422" height="3" rx="1.5" fill="#2f6fb3"/>
+<text x="196" y="116" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="9.5" fill="#2f6fb3" font-weight="700" text-anchor="start" letter-spacing="1.2">PHASE 1</text>
+<text x="258" y="116" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" fill="#1f2933" font-weight="600" text-anchor="start">Giessen · 809 E. coli isolates</text>
+<text x="196" y="132" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10" fill="#52606d" font-weight="normal" text-anchor="start" font-style="italic">done</text>
+<rect x="646" y="92" width="500" height="3" rx="1.5" fill="#2f8f63"/>
+<text x="646" y="116" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="9.5" fill="#2f8f63" font-weight="700" text-anchor="start" letter-spacing="1.2">PHASE 2</text>
+<text x="708" y="116" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" fill="#1f2933" font-weight="600" text-anchor="start">Moradigaravand · 1,936 E. coli isolates</text>
+<text x="646" y="132" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10" fill="#52606d" font-weight="normal" text-anchor="start" font-style="italic">done</text>
+<rect x="1174" y="92" width="470" height="3" rx="1.5" fill="#b7791f"/>
+<text x="1174" y="116" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="9.5" fill="#b7791f" font-weight="700" text-anchor="start" letter-spacing="1.2">PHASE 3</text>
+<text x="1236" y="116" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11.5" fill="#1f2933" font-weight="600" text-anchor="start">Khaledi · 414 P. aeruginosa isolates</text>
+<text x="1174" y="132" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10" fill="#52606d" font-weight="normal" text-anchor="start" font-style="italic">expression done, genomes running</text>
+<text x="42" y="168" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" fill="#b8c1cb" font-weight="700" text-anchor="start">01</text>
+<text x="42" y="190" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="9.5" fill="#52606d" font-weight="700" text-anchor="start" letter-spacing="1.1">DATA</text>
+<text x="42" y="203" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="9.5" fill="#52606d" font-weight="700" text-anchor="start" letter-spacing="1.1">IN</text>
+<rect x="196" y="160" width="422" height="62" rx="7" fill="#eff5fb" stroke="#2f6fb3" stroke-width="1.2"/>
+<text x="407.0" y="186.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">Published SNP matrix</text>
+<text x="407.0" y="201.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">809 x 61k positions, R/S for CIP CTX CTZ GEN</text>
+<text x="407.0" y="214.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">Ren et al. 2022</text>
+<rect x="646" y="160" width="500" height="62" rx="7" fill="#eef8f2" stroke="#2f8f63" stroke-width="1.2"/>
+<text x="896.0" y="186.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">Sequencing reads (ENA)</text>
+<text x="896.0" y="201.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">paired FASTQ per isolate</text>
+<text x="896.0" y="214.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">S/I/R phenotypes, 12 antibiotics</text>
+<rect x="1174" y="160" width="470" height="62" rx="7" fill="#fdf6e7" stroke="#b7791f" stroke-width="1.2"/>
+<text x="1409.0" y="186.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">Expression + genomes</text>
+<text x="1409.0" y="201.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">GEO GSE123544 · SRA PRJNA526797</text>
+<text x="1409.0" y="214.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">CLSI S/R for CIP CTZ TOB MEM</text>
+<rect x="58" y="262" width="1582" height="212" rx="10" fill="#fbfcfd" stroke="none"/>
+<text x="42" y="282" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" fill="#b8c1cb" font-weight="700" text-anchor="start">02</text>
+<text x="42" y="304" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="9.5" fill="#52606d" font-weight="700" text-anchor="start" letter-spacing="1.1">PROCESSING</text>
+<rect x="196" y="300" width="422" height="56" rx="7" fill="#eff5fb" stroke="#2f6fb3" stroke-width="1.2"/>
+<text x="407.0" y="323.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">src.prepare</text>
+<text x="407.0" y="338.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">cache the matrix, group isolates into clonal families</text>
+<rect x="646" y="286" width="150" height="46" rx="7" fill="#eef8f2" stroke="#2f8f63" stroke-width="1.2"/>
+<text x="721.0" y="304.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">fastp</text>
+<text x="721.0" y="319.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">trim reads</text>
+<rect x="818" y="286" width="150" height="46" rx="7" fill="#eef8f2" stroke="#2f8f63" stroke-width="1.2"/>
+<text x="893.0" y="304.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">Shovill</text>
+<text x="893.0" y="319.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">assemble</text>
+<rect x="990" y="286" width="156" height="46" rx="7" fill="#eef8f2" stroke="#2f8f63" stroke-width="1.2"/>
+<text x="1068.0" y="304.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">src.assembly_qc</text>
+<text x="1068.0" y="319.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">1,921 of 1,936 pass</text>
+<path d="M 796 309.0 L 814 309.0" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 968 309.0 L 986 309.0" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<rect x="646" y="364" width="236" height="46" rx="7" fill="#eef8f2" stroke="#2f8f63" stroke-width="1.2"/>
+<text x="764.0" y="382.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">Bakta → Panaroo</text>
+<text x="764.0" y="397.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">gene presence / absence</text>
+<rect x="904" y="364" width="242" height="46" rx="7" fill="#eff5fb" stroke="#2f6fb3" stroke-width="1.2"/>
+<text x="1025.0" y="382.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">Snippy</text>
+<text x="1025.0" y="397.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">variants vs K-12 MG1655</text>
+<path d="M 1068.0 332 V 346.0 H 764.0 V 360" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)" stroke-linejoin="round"/>
+<path d="M 1068.0 332 V 346.0 H 1025.0 V 360" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)" stroke-linejoin="round"/>
+<rect x="646" y="428" width="500" height="40" rx="7" fill="#f5f7f9" stroke="#8c98a4" stroke-width="1.2"/>
+<text x="896.0" y="452.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">src.prepare_pangenome  ·  src.prepare_snps</text>
+<path d="M 764.0 410 L 764.0 424" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 1025.0 410 L 1025.0 424" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<rect x="1174" y="286" width="470" height="56" rx="7" fill="#fdf6e7" stroke="#b7791f" stroke-width="1.2"/>
+<text x="1409.0" y="309.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">src.prepare_rna</text>
+<text x="1409.0" y="324.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">log2 CPM, drop loci that barely move</text>
+<rect x="1174" y="364" width="470" height="56" rx="7" fill="#fdf6e7" stroke="#b7791f" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="1409.0" y="387.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">same assembly pipeline, COHORT=khaledi</text>
+<text x="1409.0" y="402.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">PA14 reference, 6.3 Mb genome · running now</text>
+<text x="42" y="520" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" fill="#b8c1cb" font-weight="700" text-anchor="start">03</text>
+<text x="42" y="542" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="9.5" fill="#52606d" font-weight="700" text-anchor="start" letter-spacing="1.1">FEATURE</text>
+<text x="42" y="555" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="9.5" fill="#52606d" font-weight="700" text-anchor="start" letter-spacing="1.1">TABLES</text>
+<rect x="196" y="512" width="422" height="58" rx="7" fill="#eff5fb" stroke="#2f6fb3" stroke-width="1.2"/>
+<text x="407.0" y="536.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">dataset.npz</text>
+<text x="407.0" y="551.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">809 isolates · 61k SNPs</text>
+<rect x="646" y="512" width="158" height="58" rx="7" fill="#eef8f2" stroke="#2f8f63" stroke-width="1.2"/>
+<text x="725.0" y="536.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">pangenome.npz</text>
+<text x="725.0" y="551.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">7,700 genes</text>
+<rect x="818" y="512" width="158" height="58" rx="7" fill="#eff5fb" stroke="#2f6fb3" stroke-width="1.2"/>
+<text x="897.0" y="536.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">snps.npz</text>
+<text x="897.0" y="551.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">322k positions</text>
+<rect x="990" y="512" width="156" height="58" rx="7" fill="#f5f7f9" stroke="#8c98a4" stroke-width="1.2"/>
+<text x="1068.0" y="536.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">combined.npz</text>
+<text x="1068.0" y="551.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">genes + SNPs</text>
+<rect x="1174" y="512" width="230" height="58" rx="7" fill="#fdf6e7" stroke="#b7791f" stroke-width="1.2"/>
+<text x="1289.0" y="536.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">rna.npz</text>
+<text x="1289.0" y="551.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">5,228 loci</text>
+<rect x="1420" y="512" width="224" height="58" rx="7" fill="#f5f7f9" stroke="#8c98a4" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="1532.0" y="536.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">genes + SNPs</text>
+<text x="1532.0" y="551.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">+ lineage families</text>
+<path d="M 407.0 356 L 407.0 508" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 725.0 468 L 725.0 508" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 897.0 468 L 897.0 508" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 1068.0 468 L 1068.0 508" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 1289.0 342 L 1289.0 508" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 1532.0 420 L 1532.0 508" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)" stroke-dasharray="4 4"/>
+<rect x="58" y="616" width="1582" height="46" rx="8" fill="#eef1f4" stroke="#9aa5b1" stroke-width="1.3"/>
+<text x="840.0" y="636" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">Shared 5-fold cross-validation</text>
+<text x="840.0" y="652" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="middle">every model, every cohort: a random split and a lineage-aware one, where clonal families never straddle train and test</text>
+<path d="M 407.0 570 L 407.0 612" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 725.0 570 L 725.0 612" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 897.0 570 L 897.0 612" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 1068.0 570 L 1068.0 612" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 1289.0 570 L 1289.0 612" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 1532.0 570 L 1532.0 612" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)" stroke-dasharray="4 4"/>
+<rect x="58" y="690" width="1582" height="132" rx="10" fill="#fbfbfd" stroke="none"/>
+<text x="42" y="710" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" fill="#b8c1cb" font-weight="700" text-anchor="start">04</text>
+<text x="42" y="732" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="9.5" fill="#52606d" font-weight="700" text-anchor="start" letter-spacing="1.1">MODELS</text>
+<rect x="196" y="712" width="274" height="64" rx="7" fill="#f4f1fa" stroke="#6b4fa0" stroke-width="1.2"/>
+<text x="333.0" y="739.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">src.baselines</text>
+<text x="333.0" y="754.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">LR · SVM · RF</text>
+<text x="333.0" y="767.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">in-fold top-K selection</text>
+<path d="M 333.0 662 L 333.0 708" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<rect x="488" y="712" width="274" height="64" rx="7" fill="#f4f1fa" stroke="#6b4fa0" stroke-width="1.2"/>
+<text x="625.0" y="739.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">CNNs</text>
+<text x="625.0" y="754.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">1D on SNP profiles</text>
+<text x="625.0" y="767.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">2D on FCGR images</text>
+<path d="M 625.0 662 L 625.0 708" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<rect x="780" y="712" width="274" height="64" rx="7" fill="#f4f1fa" stroke="#6b4fa0" stroke-width="1.2"/>
+<text x="917.0" y="739.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">src.fusion</text>
+<text x="917.0" y="754.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">one encoder per source,</text>
+<text x="917.0" y="767.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">attention learns whom to trust</text>
+<path d="M 917.0 662 L 917.0 708" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<rect x="1072" y="712" width="274" height="64" rx="7" fill="#f4f1fa" stroke="#6b4fa0" stroke-width="1.2"/>
+<text x="1209.0" y="739.0" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">src.ablation</text>
+<text x="1209.0" y="754.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">every subset of sources:</text>
+<text x="1209.0" y="767.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">3 now, 7 with expression</text>
+<path d="M 1209.0 662 L 1209.0 708" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<rect x="1364" y="712" width="274" height="64" rx="7" fill="#fdf0ef" stroke="#b4544f" stroke-width="1.2"/>
+<text x="1501.0" y="739.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="middle">AMRFinderPlus</text>
+<text x="1501.0" y="754.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">on the Phase 2 assemblies: look the</text>
+<text x="1501.0" y="767.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle">genes up in the book, no training</text>
+<text x="42" y="840" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="20" fill="#b8c1cb" font-weight="700" text-anchor="start">05</text>
+<text x="42" y="862" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="9.5" fill="#52606d" font-weight="700" text-anchor="start" letter-spacing="1.1">READOUT</text>
+<rect x="196" y="836" width="560" height="104" rx="7" fill="#f5f7f9" stroke="#8c98a4" stroke-width="1.2"/>
+<text x="210" y="858" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="start">Scores, per drug and per fold</text>
+<text x="210" y="890" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">AUROC · AUPRC · MCC · F1</text>
+<text x="210" y="906" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">VME  truly resistant, called susceptible  —  the dangerous mistake</text>
+<text x="210" y="922" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">ME   truly susceptible, called resistant  —  the costly one</text>
+<text x="210" y="938" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">the random-vs-lineage gap: how much was family resemblance</text>
+<rect x="780" y="836" width="420" height="104" rx="7" fill="#f4f1fa" stroke="#6b4fa0" stroke-width="1.2"/>
+<text x="794" y="858" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="start">Interpretation</text>
+<text x="794" y="890" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">src.explain  interventional TreeSHAP:</text>
+<text x="794" y="906" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">which gene or mutation drove each call,</text>
+<text x="794" y="922" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">and which way it pushed</text>
+<text x="794" y="938" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">attention weights: how much each source counted</text>
+<rect x="1220" y="836" width="404" height="104" rx="7" fill="#f5f7f9" stroke="#8c98a4" stroke-width="1.2"/>
+<text x="1234" y="858" font-family="SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#1f2933" font-weight="600" text-anchor="start">results/summary.csv</text>
+<text x="1234" y="890" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">one row per dataset x drug x split x model,</text>
+<text x="1234" y="906" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">mean ± std across folds.</text>
+<text x="1234" y="922" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">Written by src.summarize; the README</text>
+<text x="1234" y="938" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">reads the story off this table.</text>
+<path d="M 333.0 776 V 806" stroke="#8c98a4" stroke-width="1.3" fill="none"/>
+<path d="M 625.0 776 V 806" stroke="#8c98a4" stroke-width="1.3" fill="none"/>
+<path d="M 917.0 776 V 806" stroke="#8c98a4" stroke-width="1.3" fill="none"/>
+<path d="M 1209.0 776 V 806" stroke="#8c98a4" stroke-width="1.3" fill="none"/>
+<path d="M 1501.0 776 V 806" stroke="#8c98a4" stroke-width="1.3" fill="none"/>
+<line x1="333.0" y1="806" x2="1501.0" y2="806" stroke="#8c98a4" stroke-width="1.3"/>
+<path d="M 476.0 806 L 476.0 832" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 990.0 806 L 990.0 832" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<path d="M 1422.0 806 L 1422.0 832" stroke="#8c98a4" stroke-width="1.3" fill="none" marker-end="url(#arrow)"/>
+<line x1="40" y1="1013" x2="1640" y2="1013" stroke="#cbd2d9" stroke-width="1"/>
+<text x="40" y="1033" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">Runs on Northeastern Explorer (SLURM): one Apptainer image for the Python stack, BioContainers per tool, data on /scratch, one array task per isolate.</text>
+<text x="40" y="1049" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="10.5" fill="#52606d" font-weight="normal" text-anchor="start">Dashed outline = not built yet.  Figure generated by docs/make_pipeline.py.</text>
+</svg>

@@ -8,4 +8,4 @@
 # Measure every assembly and write passed.txt (see src/assembly_qc.py).
 set -eo pipefail
 source slurm/common.sh
-run python -m src.assembly_qc
+run python -m src.assembly_qc --cohort "$COHORT"

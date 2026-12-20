@@ -37,12 +37,16 @@ Yes. `bash scripts/get_pseudomonas_data.sh` then `python -m src.prepare_rna` bui
 
 | Drug | Best AUROC | Best MCC | Model |
 |---|---|---|---|
-| Tobramycin | 0.95 | 0.78 | RF (AUROC), LR/SVM (MCC) |
+| Tobramycin | 0.95 | 0.83 | RF |
 | Ciprofloxacin | 0.89 | 0.64 | LR |
-| Meropenem | 0.89 | 0.56 | RF (AUROC), LR (MCC) |
+| Meropenem | 0.89 | 0.58 | RF |
 | Ceftazidime | 0.80 | 0.48 | LR |
 
-Expression on its own is clearly informative, so the genome layers are worth adding. Two things to note before reading too much into it. **The split is random, not lineage-aware**, because families need the genomes; some of this score may be family resemblance rather than biology, exactly the gap Phase 1 measured. And **Random Forest on meropenem is a cautionary tale**: AUROC 0.89 with MCC 0.34, because it calls almost everything resistant (ME 0.79) on a cohort where 69% of labelled isolates are. A single headline number would have hidden that.
+Expression on its own is clearly informative, so the genome layers are worth adding. Two things to note before reading too much into it.
+
+**The split is random, not lineage-aware**, because families need the genomes. Some of this score may be family resemblance rather than biology, exactly the gap Phase 1 measured.
+
+**These numbers are version-sensitive.** The same code, data and seed on a laptop (scikit-learn 1.7.2) and in the project's container (1.9.1) agree to three decimals for Logistic Regression and the SVM, but not for Random Forest: AUROC shifts by at most 0.024, while MCC moves by up to 0.44 on meropenem. MCC is read off a 0.5 threshold, so tiny changes in predicted probability flip calls near the line, and the drugs where the model hovers around the line are the ones that swing. The numbers above are the container's, which is the environment the rest of the project runs in. The laptop run is in the repository's history if you want to compare.
 
 ## Recommendation
 

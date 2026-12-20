@@ -15,12 +15,18 @@ set -eo pipefail
 source slurm/common.sh
 
 line=$(( ${OFFSET:-0} + SLURM_ARRAY_TASK_ID + 1 ))   # SLURM caps arrays at 1,001 tasks, so big runs come in chunks
-RUN=$(sed -n "${line}p" "$MORAD_DIR/runs.txt")
-OUT="$MORAD_DIR/assemblies/$RUN.fasta"
-READS="$MORAD_DIR/reads/$RUN"
-echo "Isolate $line: $RUN on $(hostname)"
+# A line of runs.txt is either "<accession>" or "<isolate name><TAB><accession>".
+# The second form lets a cohort keep its own names (Khaledi's CH2500) while the
+# reads are still fetched by their archive accession (SRR8737282).
+entry=$(sed -n "${line}p" "$COHORT_DIR/runs.txt")
+NAME=$(printf '%s' "$entry" | cut -f1)
+RUN=$(printf '%s' "$entry" | cut -f2)
+[ -n "$RUN" ] && [ "$RUN" != "$NAME" ] || RUN="$NAME"
+OUT="$COHORT_DIR/assemblies/$NAME.fasta"
+READS="$COHORT_DIR/reads/$NAME"
+echo "Isolate $line: $NAME (reads $RUN) on $(hostname)"
 if [ -s "$OUT" ]; then echo "Already assembled, skipping."; exit 0; fi
-mkdir -p "$READS" "$MORAD_DIR/assemblies" "$MORAD_DIR/qc"
+mkdir -p "$READS" "$COHORT_DIR/assemblies" "$COHORT_DIR/qc"
 
 # 1. Download the paired reads from ENA (kept on /scratch so reruns skip this).
 # ENA pushes back ("503 busy", dropped connections) when 50 downloads arrive at
@@ -66,13 +72,14 @@ mkdir -p "$WORK"
 
 # 2. fastp: trim adapters and low-quality ends; keep its quality report.
 tool fastp fastp -i "$R1" -I "$R2" -o "$WORK/clean_1.fq.gz" -O "$WORK/clean_2.fq.gz" \
-    --thread "$SLURM_CPUS_PER_TASK" --json "$MORAD_DIR/qc/$RUN.fastp.json" --html /dev/null
+    --thread "$SLURM_CPUS_PER_TASK" --json "$COHORT_DIR/qc/$NAME.fastp.json" --html /dev/null
 
 # 3. Shovill: SPAdes assembly with read correction, polishing and junk-contig removal.
-# --gsize 5M: we already know an E. coli genome is ~5 Mb, so skip Shovill's own
-# size estimate (kmc), which hung on 13 isolates in the first full run.
+# --gsize: we already know roughly how big the genome is (see GSIZE in
+# common.sh), so skip Shovill's own size estimate (kmc), which hung on 13
+# isolates in the first full run.
 tool shovill shovill --R1 "$WORK/clean_1.fq.gz" --R2 "$WORK/clean_2.fq.gz" --outdir "$WORK/shovill" \
-    --gsize 5M --cpus "$SLURM_CPUS_PER_TASK" --ram 14 --tmpdir "$WORK"
+    --gsize "$GSIZE" --cpus "$SLURM_CPUS_PER_TASK" --ram 14 --tmpdir "$WORK"
 
 cp "$WORK/shovill/contigs.fa" "$OUT.partial"
 mv "$OUT.partial" "$OUT"   # only a finished assembly gets the real name

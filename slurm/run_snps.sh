@@ -11,7 +11,7 @@ MAX_PARALLEL=60   # reads are already on disk, so no download throttling here
 
 images=$(sbatch --parsable slurm/bio_images.sbatch)   # pulls Snippy + the reference if missing
 echo "Images + reference: job $images"
-total=$(wc -l < "$MORAD_DIR/passed.txt")
+total=$(wc -l < "$COHORT_DIR/passed.txt")
 n=${1:-$total}
 chunks=$(( (n + 999) / 1000 ))
 for (( c = 0; c < chunks; c++ )); do
