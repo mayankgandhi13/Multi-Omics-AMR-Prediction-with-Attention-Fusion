@@ -1,8 +1,12 @@
-# Multi-Omics AMR Prediction with Attention Fusion
+# AMR Genome Benchmark
 
-> 🚧 **Status: Phases 1, 2 and 4 are run, with results in `results/` (see [Results](#results-attention-fusion-ablation-and-shap-phase-4)).** Still to come: a rule-based baseline and the transcriptomics branch. See the [Roadmap](#roadmap) for what is run versus pending.
+**Lineage-aware ML, attention fusion and a rule-based catalogue yardstick for predicting antibiotic resistance from bacterial genomes.**
 
-Predicting antimicrobial resistance (AMR) in *E. coli* by combining whole-genome sequencing, pangenome gene content, and transcriptomics in a single explainable deep-learning model.
+> **Status:** the *E. coli* genome layers are built and scored, and every model has been checked against a rule-based baseline (results in [`results/`](results)). The expression layer exists for a second cohort, in a different species. See the [Roadmap](#roadmap) for what is run versus pending.
+
+Can you read antibiotic resistance straight off a bacterium's DNA? This project builds the models that try, and then checks them against the thing they are supposed to replace: a lookup in the known-resistance-gene catalogue. Two genomic layers (SNPs and pangenome gene content) are fused with a per-prediction attention layer; a third layer, gene expression, is built for a separate *P. aeruginosa* cohort.
+
+**The headline finding is not that the model wins.** On gentamicin the catalogue beats every model outright (MCC 0.94 vs 0.77). On the cephalosporins it is a tie. Ciprofloxacin is the one clear machine-learning win, and there is a mechanistic reason why. Details in [Results](#results-the-rule-based-yardstick-amrfinderplus).
 
 ## How it fits together
 
@@ -22,7 +26,9 @@ Think of each isolate as a suspect, and resistance as the crime. We have three k
 | **Pangenome** (gene presence/absence) | The suspect's toolbox | Whole resistance genes picked up from other bacteria, e.g. ESBL genes on plasmids |
 | **Transcriptomics** (gene expression) | Phone records: who's active right now | Genes switched up under stress, e.g. efflux pumps working overtime |
 
-A model that sees one kind of evidence can miss crimes the others would catch. The **attention fusion** model is a lead detective who decides, case by case, which evidence to trust most, and the attention weights show its reasoning.
+A model that sees one kind of evidence can miss crimes the others would catch. The **attention fusion** model is a lead detective who decides, case by case, which evidence to trust most. Today that detective works from the first two kinds of evidence; the phone records are in a different case file (a *P. aeruginosa* cohort), for want of a single set of isolates with all three.
+
+And there is already a detective on the force: the **resistance gene catalogue**, which recognises known culprits on sight. Any new method has to be measured against that one, not against nothing, so this project builds it too and reports where it wins.
 
 ## Background
 
@@ -34,9 +40,13 @@ The original study trained Logistic Regression, SVM, Random Forest, and CNN mode
 
 This project first replicates the WGS-only baseline, then asks whether adding more biological layers closes that gap.
 
-## Research Question
+## Research questions
 
-**Does integrating genomic sequence (WGS), gene content (pangenome), and gene expression (transcriptomics) in an attention fusion model improve AMR prediction accuracy and biological interpretability compared with WGS alone?**
+1. **Does adding gene content to sequence help?** Does fusing pangenome gene presence/absence with SNPs, under a per-prediction attention layer, beat SNPs alone once lineage families are kept out of the test fold?
+2. **Does any of it beat the catalogue?** A trained model is only worth its complexity if it outperforms looking the resistance genes up in a reference database. Every model here is scored against that yardstick.
+3. **Do the models learn mechanism or ancestry?** SHAP is used to ask whether a model is reading the resistance gene or just recognising the clonal family it travels in.
+
+The third omics layer, gene expression, is built and scored on its own ([docs/transcriptomics_cohort.md](docs/transcriptomics_cohort.md)), but in *P. aeruginosa* rather than *E. coli*: no public cohort pairs all three layers in one species. It is a parallel study, not a third branch of the fused model, and the seven-variant ablation stays out of reach until that changes.
 
 ## Target Antibiotics
 
@@ -51,48 +61,47 @@ The four antibiotics were chosen because each one tests a different resistance m
 
 ## Approach
 
-### Three omics layers
+### The layers
 
-| Layer | What it captures | Representation | Model branch |
+| Layer | What it captures | Representation | In the fused model? |
 |---|---|---|---|
-| **WGS** | SNPs, resistance gene sequences, sequence composition | 64×64 FCGR image | CNN |
-| **Pangenome** | Presence/absence of core and accessory genes, including plasmid-borne resistance genes | Binary vector (~5,000 genes) | MLP |
-| **Transcriptomics** | Gene expression under antibiotic stress, such as efflux pump upregulation | Normalized expression of top ~500 DEGs | MLP |
+| **WGS** | SNPs, resistance gene sequences, sequence composition | SNP table; 64×64 FCGR image for the CNN | Yes |
+| **Pangenome** | Presence/absence of core and accessory genes, including plasmid-borne resistance genes | Binary vector (~5,000 genes) | Yes |
+| **Transcriptomics** | Gene expression under antibiotic stress, such as efflux pump upregulation | Normalized expression, in-fold ANOVA shortlist | Not yet, and in a different species |
 
 ### Model architecture
 
+What runs today, on *E. coli*:
+
 ```
-  WGS (64×64 FCGR)    Pangenome (~5000)    Transcriptomics (~500)
-        │                    │                      │
-    CNN branch           MLP branch             MLP branch
-        │                    │                      │
-        └──────────── Attention fusion ─────────────┘
-                             │
-                      Classifier head
-                             │
-                Resistance probability (0–1)
+       SNPs                 Pangenome genes
+         │                        │
+     MLP branch              MLP branch
+         │                        │
+         └──── Attention fusion ──┘
+                     │
+              Classifier head
+                     │
+       Resistance probability (0–1)
 ```
 
-The attention fusion layer learns a weight for each omics branch **per prediction**. SNP-driven resistance should lean on WGS, while efflux-driven resistance should lean on transcriptomics. These weights are themselves interpretable.
+The attention fusion layer learns a weight for each branch **per prediction**: target-mutation resistance should lean on SNPs, acquired-gene resistance on the pangenome. A third MLP branch slots in unchanged the day an *E. coli* cohort with expression data exists; the code already takes an arbitrary set of sources ([`src/ablation.py`](src/ablation.py) enumerates every non-empty subset).
+
+A word of caution on the attention weights. They are readable, but they are not an explanation: a weight says how loudly a branch spoke, not whether it was right. On these data they also swing by up to ±0.17 between folds. Treat them as a hint, and see [Results](#results-attention-fusion-ablation-and-shap-phase-4).
 
 ### Explainability
 
-**SHAP** values will be used to produce:
-- global feature importance, to check whether the model recovers known AMR genes and flags candidate novel markers;
-- per-sample explanations of which features drive an individual prediction;
-- omics-layer importance, to test whether transcriptomics adds real value.
+Interventional TreeSHAP ([`src/explain.py`](src/explain.py)) gives global feature importance and per-sample attribution. The question it answers here is blunt: **did the model learn the mechanism, or the family tree?** For ciprofloxacin it recovers *gyrA* D87N, *gyrA* S83L and *parC* S80I, the textbook quinolone mutations. For the other three drugs the SNP-only models lean on those same mutations, which have nothing to do with cephalosporins or gentamicin, so there the model is reading lineage. Numbers in [Results](#results-attention-fusion-ablation-and-shap-phase-4).
 
 ### Ablation study
 
-Seven model variants will be trained and compared:
+Every non-empty subset of the available sources, on identical folds ([`src/ablation.py`](src/ablation.py)). With two layers that is three variants, all run:
 
-1. WGS only (replicates the original paper)
-2. Pangenome only
-3. Transcriptomics only
-4. WGS + Pangenome
-5. WGS + Transcriptomics
-6. Pangenome + Transcriptomics
-7. All three (full model)
+1. SNPs only (closest to the original paper)
+2. Pangenome genes only
+3. Genes + SNPs (the fused model)
+
+A third layer would take this to the full seven. The driver already enumerates subsets generically, so nothing but the data is missing.
 
 ## Design decisions (and why)
 
@@ -198,12 +207,12 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 
 | Area | Tools |
 |---|---|
-| Languages | Python 3.11, R, Bash |
+| Languages | Python 3.11, Bash |
 | Deep learning | PyTorch |
-| Machine learning | scikit-learn, Optuna |
+| Machine learning | scikit-learn |
 | Explainability | SHAP, matplotlib, seaborn |
-| Genomics | BioPython, Bakta / Prokka, Panaroo |
-| Transcriptomics | Salmon / Bowtie2, featureCounts, DESeq2 |
+| Genomics | BioPython, Bakta, Panaroo, Snippy, AMRFinderPlus |
+| Transcriptomics | published GEO expression matrix (no read-level processing of its own) |
 | Data & compute | NumPy, pandas, conda, Apptainer, SLURM (Northeastern Explorer HPC) |
 
 ## Data Sources
@@ -261,6 +270,17 @@ Before believing any model, check it against the book. [AMRFinderPlus](https://g
 **The book wins gentamicin outright** (MCC 0.94 vs 0.77): resistance there is essentially one acquired enzyme family, *aac(3)*, and a catalogue lookup finds it with 8 false calls in 1,898 isolates. The ML models were solving an easier problem badly. **The cephalosporins are a tie.** **Ciprofloxacin is the one clear ML win** (0.66 vs 0.88), and the per-gene breakdown in `results/rule_based/CIP_predictions.csv` shows why: the rule convicts on *any* quinolone hit, so a lone *gyrA* S83L (530 calls, 119 of them susceptible) or the borderline *parE* I529L (273 calls, 78 susceptible) is enough. Resistance actually needs mutations to stack up, and that is exactly the kind of counting a model can learn and a yes/no lookup cannot.
 
 Two caveats worth stating plainly. The rule is scored on every labelled isolate at once, while the ML numbers are averages over held-out lineage folds, so the rule gets no error bars (it also never saw the labels, so it cannot overfit them). And the mapping from gene to drug is a judgement call: intrinsic *blaEC* (in 100% of these isolates), efflux pumps and virulence hits are ignored, or every isolate would be called cephalosporin-resistant. Those choices are in `DETERMINANTS` and `IGNORED_CLASSES` in [`src/rule_based.py`](src/rule_based.py), with tests in [`tests/test_rule_based.py`](tests/test_rule_based.py).
+
+## What this does not show
+
+Worth stating in one place, so nobody has to find it in the fine print.
+
+- **Two layers, not three.** The fused model sees SNPs and gene content, both derived from the same assemblies. They are two views of one genome rather than two independent omics, which is part of why fusing them helps so little.
+- **The fusion model has not earned its complexity.** It ties a Random Forest on AUROC and loses on false alarms. Its one real edge is VME, and some of that may be a decision-threshold effect rather than a better model: a classifier that leans towards "resistant" when unsure buys VME with ME. Matching operating points before claiming the win is the next thing to do.
+- **Run-to-run noise is ~0.01 AUROC and ~0.1 MCC.** Any gap smaller than that in the tables above is not a result.
+- **The rule-based yardstick has no error bars.** It is scored once on every labelled isolate, while the model numbers are averages over held-out lineage folds. The comparison is indicative, not a paired test.
+- **Two cohorts, both European and both convenience samples.** Nothing here speaks to how these models behave on isolates from elsewhere, and population structure is exactly the thing that broke generalization in the original paper.
+- **No clinical claim of any kind.** The VME and ME columns are there because they are the right way to read a resistance classifier, not because anything here is fit for diagnostic use.
 
 ## Roadmap
 
