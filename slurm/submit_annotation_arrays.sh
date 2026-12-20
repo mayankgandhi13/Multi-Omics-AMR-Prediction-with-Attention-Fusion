@@ -6,7 +6,7 @@ set -euo pipefail
 source slurm/common.sh
 MAX_PARALLEL=60
 
-total=$(wc -l < "$MORAD_DIR/passed.txt")
+total=$(wc -l < "$COHORT_DIR/passed.txt")
 n=${1:-$total}
 chunks=$(( (n + 999) / 1000 ))
 for (( c = 0; c < chunks; c++ )); do

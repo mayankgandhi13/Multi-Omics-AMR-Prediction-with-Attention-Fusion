@@ -14,8 +14,8 @@ set -eo pipefail
 source slurm/common.sh
 
 line=$(( ${OFFSET:-0} + SLURM_ARRAY_TASK_ID + 1 ))
-RUN=$(sed -n "${line}p" "$MORAD_DIR/passed.txt")
-OUT="$MORAD_DIR/annotations/$RUN"
+RUN=$(sed -n "${line}p" "$COHORT_DIR/passed.txt")
+OUT="$COHORT_DIR/annotations/$RUN"
 echo "Genome $line: $RUN on $(hostname)"
 if [ -s "$OUT/$RUN.gff3" ]; then echo "Already annotated, skipping."; exit 0; fi
 
@@ -26,9 +26,9 @@ rm -rf "$WORK"
 # --skip-crispr: CRISPR arrays (a bacterial immune memory) play no part in our
 # resistance gene table, and PilerCR, the tool that finds them, crashed on 23 genomes.
 tool bakta bakta --db "$BAKTA_DB" --output "$WORK" --prefix "$RUN" --locus-tag "$RUN" \
-    --genus Escherichia --species coli --translation-table 11 \
+    --genus "$GENUS" --species "$SPECIES" --translation-table 11 \
     --threads "$SLURM_CPUS_PER_TASK" --skip-plot --skip-crispr --tmp-dir /tmp \
-    "$MORAD_DIR/assemblies/$RUN.fasta"
+    "$COHORT_DIR/assemblies/$RUN.fasta"
 
 mkdir -p "$(dirname "$OUT")"
 rm -rf "$OUT.partial" && cp -r "$WORK" "$OUT.partial"
