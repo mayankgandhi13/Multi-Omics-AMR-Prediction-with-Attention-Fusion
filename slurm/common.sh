@@ -55,3 +55,8 @@ tool() {
 }
 # Bakta's reference database (tens of GB), downloaded once by bakta_db.sbatch.
 export BAKTA_DB="/scratch/$USER/amr/bakta_db/db"
+
+# --- Phase 4 (rule-based baseline) -------------------------------------------
+# AMRFinderPlus's own reference database, fetched once by slurm/amrfinder.sbatch.
+# It ships separately from the tool, like a dictionary sold apart from the pen.
+export AMRFINDER_DB="/scratch/$USER/amr/amrfinder_db"

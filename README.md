@@ -1,6 +1,6 @@
 # Multi-Omics AMR Prediction with Attention Fusion
 
-> 🚧 **Status: Phases 1–4 are implemented; Phase 1 (WGS) and Phase 2 (pangenome / SNPs / combined) results are in `results/`.** The attention-fusion, SHAP and ablation code is written and tested; fusion/SHAP/ablation numbers, the rule-based baseline, and the transcriptomics branch are still to come. See the [Roadmap](#roadmap) for exactly what is run versus pending.
+> 🚧 **Status: Phases 1, 2 and 4 are run, with results in `results/` (see [Results](#results-attention-fusion-ablation-and-shap-phase-4)).** Still to come: a rule-based baseline and the transcriptomics branch. See the [Roadmap](#roadmap) for what is run versus pending.
 
 Predicting antimicrobial resistance (AMR) in *E. coli* by combining whole-genome sequencing, pangenome gene content, and transcriptomics in a single explainable deep-learning model.
 
@@ -107,6 +107,9 @@ cd Multi-Omics-AMR-Prediction-with-Attention-Fusion
 # run all of Phase 1: env check -> download -> prepare -> baselines + CNNs (GPU) -> summary
 bash slurm/run_all.sh
 squeue -u $USER
+
+# Phase 4 on the Phase 2 tables: attention fusion (GPU) -> SHAP -> ablation (GPU) -> summary
+bash slurm/run_phase34.sh
 ```
 
 On Explorer every job runs inside one [Apptainer](https://apptainer.org) container image ([`container/amr.def`](container/amr.def)): Python, PyTorch with CUDA 12.6 and scikit-learn packed into a single file. The cluster's shared disks crawl through the thousands of small files in a conda env (an install ran out of its hour), but load one big file quickly. The first run builds the image (~6 min); later runs just check it. The image and data sit on `/scratch/$USER` (paths in [`slurm/common.sh`](slurm/common.sh)); if a `/scratch` purge wipes them, the next `run_all.sh` rebuilds both. Partition names (`short`, `gpu`) are in each `.sbatch` header; check `sinfo -s` if yours differ.
@@ -180,7 +183,7 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 │   ├── explain.py       # SHAP: signed per-prediction feature credit, global + per-sample
 │   └── ablation.py      # every non-empty subset of the omics sources, same folds
 ├── tests/               # pytest unit tests (encoding, splits, metrics, models, ablation)
-├── slurm/               # Explorer job scripts (setup, prepare, baselines, cnn, fusion, summary, run_all)
+├── slurm/               # Explorer job scripts (setup, prepare, baselines, cnn, fusion, explain, ablation, summary, run_all, run_phase34)
 ├── data/                # raw and processed data (not tracked)
 └── results/             # per-fold metrics, predictions, summary.csv
 ```
@@ -203,6 +206,56 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 - **[BV-BRC (PATRIC)](https://www.bv-brc.org)**: *E. coli* genomes with laboratory-measured AMR phenotypes
 - **[NCBI GEO / SRA](https://www.ncbi.nlm.nih.gov/geo)**: RNA-seq data
 
+## Results: attention fusion, ablation and SHAP (Phase 4)
+
+All on the Moradigaravand cohort (~1,900 isolates), the same folds as the Phase 2 baselines, mean over 5 folds. Every number below is in [`results/summary.csv`](results/summary.csv), [`results/fusion/`](results/fusion), [`results/ablation/`](results/ablation) and `results/*_shap.csv`. The lineage split is the honest one: families never straddle train and test.
+
+**Fusion vs the best plain model.** The fusion network ties a Random Forest on genes + top-1,000 SNPs, but doesn't beat it. Where it earns its keep is VME, the "smoke alarm silent during a fire" error:
+
+| Lineage split | Fusion AUROC | RF (genes + SNPs, top 1000) AUROC | Fusion VME | RF VME |
+|---|---|---|---|---|
+| CIP | 0.966 | 0.963 | **0.10** | 0.17 |
+| CTX | 0.959 | 0.967 | 0.13 | 0.13 |
+| CTZ | 0.927 | 0.940 | **0.15** | 0.27 |
+| GEN | 0.929 | 0.957 | **0.15** | 0.19 |
+
+The price is more false alarms (ME): fusion 0.03 / 0.04 / 0.12 / 0.12 vs RF 0.02 / 0.02 / 0.04 / 0.04 for CIP / CTX / CTZ / GEN. In other words, fusion leans towards calling "resistant" when unsure.
+
+**Whose evidence does the lead detective trust?** Mean attention weight on genes vs SNPs (lineage split): CIP 0.73 / 0.27, CTX 0.79 / 0.21, CTZ 0.69 / 0.31, GEN 0.85 / 0.15. Genes win everywhere, GEN most of all (one acquired gene, *aac(3)-IId*, does most of the work). The weights swing between folds (up to ±0.17 for CIP), so read them as a hint, not a verdict: an attention weight says how loud each witness is, not how right.
+
+**Ablation: does each layer pull its weight?** The same network fed one source or both (lineage AUROC):
+
+| | Genes only | SNPs only | Genes + SNPs |
+|---|---|---|---|
+| CIP | 0.857 | 0.957 | 0.962 |
+| CTX | 0.942 | 0.849 | 0.948 |
+| CTZ | 0.914 | 0.840 | 0.937 |
+| GEN | 0.934 | 0.790 | 0.933 |
+
+SNPs carry ciprofloxacin (a target-mutation drug); genes carry the three acquired-gene drugs. Fusing both clearly helps only for CTZ. Two runs of the identical model differ by up to ~0.01 AUROC (~0.1 MCC), so smaller gaps are noise.
+
+**SHAP: did the models learn biology?** Mostly, yes (Random Forest, top 1,000 features, interventional TreeSHAP):
+- CIP: *gyrA* D87N, *gyrA* S83L, *parC* S80I, the textbook quinolone mutations
+- CTX / CTZ: *blaCTX-M-15*, *mobQ*, *wbuC*
+- GEN: *aac(3)-IId* (plus *aac(3)-IIe/IIg* in the combined table)
+- SNP-only models for CTX/CTZ/GEN lean on *gyrA*/*parC* too. Those mutations don't touch cephalosporins or gentamicin; they most likely ride along in the same multidrug-resistant lineages, so the model is reading the family, not the mechanism.
+- Phase 1 (Giessen SNPs): the top features are anonymous positions more common in susceptible isolates, which look like lineage markers. That fits Phase 1's big drop on the lineage split.
+
+## Results: the rule-based yardstick (AMRFinderPlus)
+
+Before believing any model, check it against the book. [AMRFinderPlus](https://github.com/ncbi/amr) 4.2.7 (database 2026-10-29.1) read all 1,933 assemblies and listed the known resistance genes and point mutations it recognised; [`src/rule_based.py`](src/rule_based.py) then applies one blunt rule per drug: *carries a determinant known to hit this drug -> resistant*. No training, no folds.
+
+| Drug | Called R / truly R | MCC | VME | ME | Best ML model (lineage MCC) |
+|---|---|---|---|---|---|
+| CIP | 721 / 423 | 0.66 | **0.02** | 0.21 | 0.88 (fusion) |
+| CTX | 440 / 379 | 0.86 | 0.05 | 0.05 | 0.88 (RF, genes + SNPs) |
+| CTZ | 375 / 260 | 0.72 | 0.08 | 0.09 | 0.72 (RF, genes + SNPs) |
+| GEN | 268 / 282 | **0.94** | 0.08 | **0.01** | 0.77 (RF, genes + SNPs) |
+
+**The book wins gentamicin outright** (MCC 0.94 vs 0.77): resistance there is essentially one acquired enzyme family, *aac(3)*, and a catalogue lookup finds it with 8 false calls in 1,898 isolates. The ML models were solving an easier problem badly. **The cephalosporins are a tie.** **Ciprofloxacin is the one clear ML win** (0.66 vs 0.88), and the per-gene breakdown in `results/rule_based/CIP_predictions.csv` shows why: the rule convicts on *any* quinolone hit, so a lone *gyrA* S83L (530 calls, 119 of them susceptible) or the borderline *parE* I529L (273 calls, 78 susceptible) is enough. Resistance actually needs mutations to stack up, and that is exactly the kind of counting a model can learn and a yes/no lookup cannot.
+
+Two caveats worth stating plainly. The rule is scored on every labelled isolate at once, while the ML numbers are averages over held-out lineage folds, so the rule gets no error bars (it also never saw the labels, so it cannot overfit them). And the mapping from gene to drug is a judgement call: intrinsic *blaEC* (in 100% of these isolates), efflux pumps and virulence hits are ignored, or every isolate would be called cephalosporin-resistant. Those choices are in `DETERMINANTS` and `IGNORED_CLASSES` in [`src/rule_based.py`](src/rule_based.py), with tests in [`tests/test_rule_based.py`](tests/test_rule_based.py).
+
 ## Roadmap
 
 **Phase 1 — WGS baseline (done, results in `results/`)**
@@ -220,13 +273,20 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 - [x] Baselines on pangenome / SNPs / combined, with in-fold chi-squared feature selection
 - [x] Top-feature sanity check per drug (`src/top_features.py`)
 
-**Phase 3–4 — fusion & interpretation (code written and unit-tested; awaiting full runs)**
+**Phase 3–4 — fusion & interpretation (genome layers done; transcriptomics pending)**
 - [x] Attention fusion network (`src/fusion.py`, `src/models.py::AttentionFusion`)
 - [x] SHAP analysis (`src/explain.py`) — global + per-sample feature attribution, to check whether top features match known AMR genes/SNPs
-- [x] 7-model ablation driver (`src/ablation.py`) — every non-empty subset of the omics sources
-- [ ] Run fusion / SHAP / ablation on Explorer and report the numbers
-- [ ] Rule-based baseline (AMRFinderPlus / ResFinder)
-- [ ] Transcriptomics branch (needs isolates with paired genome + RNA-seq + phenotype)
+- [x] Ablation driver (`src/ablation.py`) — every non-empty subset of the omics sources (3 variants today, 7 once transcriptomics exists)
+- [x] Fusion / SHAP / ablation run on Explorer (`bash slurm/run_phase34.sh`); numbers in [Results](#results-attention-fusion-ablation-and-shap-phase-4)
+- [x] Rule-based baseline (AMRFinderPlus) — [results above](#results-the-rule-based-yardstick-amrfinderplus); it beats the models on GEN, ties on CTX/CTZ, loses on CIP
+- [x] Transcriptomics cohort found and expression layer built — [docs/transcriptomics_cohort.md](docs/transcriptomics_cohort.md).
+  Khaledi et al. 2020's 414 *P. aeruginosa* isolates: expression (GEO GSE123544), genomes
+  (SRA PRJNA526797), S/R labels for four drugs, two of them ours (CIP, CTZ). A different
+  species, so a parallel study rather than extra rows; no *E. coli* cohort pairs all three.
+  `scripts/get_pseudomonas_data.sh` + `src/prepare_rna.py` build it; expression alone gives
+  AUROC 0.95 (TOB), 0.89 (CIP), 0.89 (MEM), 0.80 (CTZ) on a random split.
+- [ ] Assemble those 414 genomes (Phase 2 pipeline) for lineage families and the gene/SNP layers
+- [ ] Full seven-variant ablation once all three layers exist
 
 ## Author
 

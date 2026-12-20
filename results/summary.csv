@@ -1,4 +1,28 @@
 dataset,antibiotic,split,model,encoding,auroc,auprc,mcc,f1,vme,me
+ablation,CIP,lineage,AttnFusion,genes,0.857 ± 0.085,0.646 ± 0.160,0.494 ± 0.305,0.579 ± 0.250,0.424 ± 0.268,0.079 ± 0.044
+ablation,CIP,lineage,AttnFusion,genes+snps,0.962 ± 0.027,0.880 ± 0.071,0.852 ± 0.067,0.876 ± 0.069,0.148 ± 0.126,0.027 ± 0.028
+ablation,CIP,lineage,AttnFusion,snps,0.957 ± 0.049,0.917 ± 0.093,0.829 ± 0.078,0.862 ± 0.066,0.158 ± 0.127,0.048 ± 0.081
+ablation,CIP,random,AttnFusion,genes,0.954 ± 0.015,0.903 ± 0.040,0.792 ± 0.034,0.839 ± 0.027,0.118 ± 0.026,0.063 ± 0.016
+ablation,CIP,random,AttnFusion,genes+snps,0.974 ± 0.020,0.949 ± 0.045,0.904 ± 0.064,0.925 ± 0.049,0.069 ± 0.046,0.024 ± 0.021
+ablation,CIP,random,AttnFusion,snps,0.980 ± 0.014,0.961 ± 0.028,0.935 ± 0.034,0.949 ± 0.026,0.062 ± 0.032,0.012 ± 0.012
+ablation,CTX,lineage,AttnFusion,genes,0.942 ± 0.054,0.916 ± 0.059,0.772 ± 0.118,0.818 ± 0.091,0.134 ± 0.081,0.082 ± 0.100
+ablation,CTX,lineage,AttnFusion,genes+snps,0.948 ± 0.031,0.906 ± 0.050,0.743 ± 0.200,0.784 ± 0.172,0.244 ± 0.225,0.035 ± 0.021
+ablation,CTX,lineage,AttnFusion,snps,0.849 ± 0.104,0.770 ± 0.121,0.614 ± 0.156,0.681 ± 0.126,0.335 ± 0.170,0.065 ± 0.034
+ablation,CTX,random,AttnFusion,genes,0.948 ± 0.022,0.925 ± 0.016,0.810 ± 0.028,0.849 ± 0.023,0.113 ± 0.025,0.053 ± 0.022
+ablation,CTX,random,AttnFusion,genes+snps,0.948 ± 0.026,0.905 ± 0.024,0.772 ± 0.058,0.819 ± 0.046,0.113 ± 0.041,0.073 ± 0.030
+ablation,CTX,random,AttnFusion,snps,0.932 ± 0.020,0.840 ± 0.032,0.670 ± 0.043,0.736 ± 0.034,0.108 ± 0.031,0.139 ± 0.028
+ablation,CTZ,lineage,AttnFusion,genes,0.914 ± 0.022,0.775 ± 0.053,0.564 ± 0.143,0.619 ± 0.120,0.182 ± 0.084,0.170 ± 0.156
+ablation,CTZ,lineage,AttnFusion,genes+snps,0.937 ± 0.032,0.751 ± 0.115,0.646 ± 0.087,0.693 ± 0.070,0.161 ± 0.078,0.112 ± 0.102
+ablation,CTZ,lineage,AttnFusion,snps,0.840 ± 0.176,0.560 ± 0.246,0.450 ± 0.258,0.539 ± 0.165,0.254 ± 0.197,0.194 ± 0.146
+ablation,CTZ,random,AttnFusion,genes,0.934 ± 0.035,0.837 ± 0.058,0.670 ± 0.094,0.715 ± 0.082,0.173 ± 0.045,0.082 ± 0.034
+ablation,CTZ,random,AttnFusion,genes+snps,0.943 ± 0.034,0.801 ± 0.085,0.650 ± 0.094,0.691 ± 0.084,0.146 ± 0.070,0.107 ± 0.056
+ablation,CTZ,random,AttnFusion,snps,0.912 ± 0.029,0.672 ± 0.068,0.543 ± 0.064,0.592 ± 0.050,0.127 ± 0.087,0.178 ± 0.033
+ablation,GEN,lineage,AttnFusion,genes,0.934 ± 0.018,0.828 ± 0.060,0.686 ± 0.166,0.722 ± 0.148,0.151 ± 0.096,0.121 ± 0.162
+ablation,GEN,lineage,AttnFusion,genes+snps,0.933 ± 0.018,0.831 ± 0.044,0.696 ± 0.136,0.738 ± 0.115,0.199 ± 0.057,0.084 ± 0.110
+ablation,GEN,lineage,AttnFusion,snps,0.790 ± 0.109,0.523 ± 0.213,0.396 ± 0.239,0.495 ± 0.190,0.399 ± 0.205,0.154 ± 0.084
+ablation,GEN,random,AttnFusion,genes,0.939 ± 0.026,0.842 ± 0.077,0.713 ± 0.108,0.756 ± 0.091,0.160 ± 0.061,0.069 ± 0.034
+ablation,GEN,random,AttnFusion,genes+snps,0.929 ± 0.038,0.807 ± 0.091,0.648 ± 0.135,0.696 ± 0.117,0.145 ± 0.055,0.112 ± 0.063
+ablation,GEN,random,AttnFusion,snps,0.870 ± 0.020,0.606 ± 0.006,0.488 ± 0.052,0.559 ± 0.041,0.209 ± 0.045,0.182 ± 0.026
 combined,CIP,lineage,LR,genes,0.640 ± 0.213,0.406 ± 0.299,0.153 ± 0.327,0.212 ± 0.268,0.850 ± 0.205,0.039 ± 0.035
 combined,CIP,lineage,LR,genes+top1000,0.974 ± 0.025,0.948 ± 0.031,0.879 ± 0.053,0.903 ± 0.046,0.113 ± 0.092,0.031 ± 0.050
 combined,CIP,lineage,RF,genes,0.772 ± 0.136,0.484 ± 0.267,0.146 ± 0.349,0.222 ± 0.259,0.842 ± 0.186,0.056 ± 0.067
@@ -47,6 +71,14 @@ combined,GEN,random,RF,genes,0.913 ± 0.017,0.713 ± 0.041,0.569 ± 0.070,0.635 
 combined,GEN,random,RF,genes+top1000,0.963 ± 0.012,0.895 ± 0.041,0.814 ± 0.015,0.841 ± 0.013,0.163 ± 0.036,0.027 ± 0.007
 combined,GEN,random,SVM,genes,0.903 ± 0.017,0.706 ± 0.024,0.589 ± 0.016,0.640 ± 0.018,0.415 ± 0.044,0.042 ± 0.008
 combined,GEN,random,SVM,genes+top1000,0.933 ± 0.020,0.852 ± 0.043,0.807 ± 0.031,0.834 ± 0.026,0.149 ± 0.048,0.033 ± 0.019
+fusion,CIP,lineage,AttnFusion,genes+snps,0.966 ± 0.024,0.932 ± 0.032,0.882 ± 0.050,0.904 ± 0.047,0.099 ± 0.071,0.027 ± 0.022
+fusion,CIP,random,AttnFusion,genes+snps,0.975 ± 0.010,0.961 ± 0.013,0.909 ± 0.024,0.930 ± 0.019,0.064 ± 0.030,0.022 ± 0.008
+fusion,CTX,lineage,AttnFusion,genes+snps,0.959 ± 0.026,0.922 ± 0.037,0.841 ± 0.081,0.874 ± 0.062,0.126 ± 0.057,0.039 ± 0.043
+fusion,CTX,random,AttnFusion,genes+snps,0.956 ± 0.023,0.923 ± 0.023,0.779 ± 0.051,0.824 ± 0.041,0.119 ± 0.059,0.067 ± 0.025
+fusion,CTZ,lineage,AttnFusion,genes+snps,0.927 ± 0.040,0.749 ± 0.128,0.655 ± 0.109,0.698 ± 0.089,0.153 ± 0.138,0.115 ± 0.121
+fusion,CTZ,random,AttnFusion,genes+snps,0.939 ± 0.026,0.786 ± 0.093,0.645 ± 0.100,0.687 ± 0.092,0.150 ± 0.071,0.110 ± 0.067
+fusion,GEN,lineage,AttnFusion,genes+snps,0.929 ± 0.021,0.806 ± 0.065,0.685 ± 0.146,0.726 ± 0.134,0.151 ± 0.093,0.117 ± 0.160
+fusion,GEN,random,AttnFusion,genes+snps,0.931 ± 0.032,0.813 ± 0.081,0.681 ± 0.097,0.726 ± 0.081,0.153 ± 0.068,0.086 ± 0.027
 giessen,CIP,lineage,CNN,fcgr,0.799 ± 0.111,0.754 ± 0.113,0.361 ± 0.445,0.556 ± 0.316,0.510 ± 0.280,0.129 ± 0.098
 giessen,CIP,lineage,CNN,label,0.667 ± 0.140,0.677 ± 0.134,0.349 ± 0.447,0.559 ± 0.314,0.491 ± 0.294,0.154 ± 0.103
 giessen,CIP,lineage,LR,label,0.757 ± 0.032,0.708 ± 0.067,0.443 ± 0.122,0.655 ± 0.092,0.405 ± 0.099,0.172 ± 0.095
@@ -159,6 +191,10 @@ pangenome,GEN,random,RF,genes,0.946 ± 0.016,0.841 ± 0.047,0.757 ± 0.029,0.791
 pangenome,GEN,random,RF,genes+top1000,0.958 ± 0.016,0.896 ± 0.035,0.839 ± 0.013,0.862 ± 0.011,0.149 ± 0.035,0.022 ± 0.008
 pangenome,GEN,random,SVM,genes,0.938 ± 0.019,0.832 ± 0.040,0.749 ± 0.040,0.784 ± 0.032,0.238 ± 0.028,0.032 ± 0.014
 pangenome,GEN,random,SVM,genes+top1000,0.947 ± 0.030,0.879 ± 0.029,0.792 ± 0.040,0.822 ± 0.034,0.188 ± 0.038,0.028 ± 0.011
+rule_based,CIP,all,AMRFinderPlus,known determinants,0.884 ± nan,0.565 ± nan,0.658 ± nan,0.722 ± nan,0.024 ± nan,0.209 ± nan
+rule_based,CTX,all,AMRFinderPlus,known determinants,0.951 ± nan,0.795 ± nan,0.855 ± nan,0.884 ± nan,0.045 ± nan,0.053 ± nan
+rule_based,CTZ,all,AMRFinderPlus,known determinants,0.919 ± nan,0.602 ± nan,0.724 ± nan,0.756 ± nan,0.077 ± nan,0.085 ± nan
+rule_based,GEN,all,AMRFinderPlus,known determinants,0.959 ± nan,0.906 ± nan,0.937 ± nan,0.945 ± nan,0.078 ± nan,0.005 ± nan
 snps,CIP,lineage,LR,label,0.665 ± 0.173,0.410 ± 0.281,0.139 ± 0.287,0.191 ± 0.220,0.871 ± 0.158,0.039 ± 0.036
 snps,CIP,lineage,LR,onehot,0.711 ± 0.182,0.461 ± 0.253,0.161 ± 0.294,0.222 ± 0.227,0.846 ± 0.167,0.042 ± 0.034
 snps,CIP,lineage,LR,onehot+top1000,0.975 ± 0.024,0.948 ± 0.029,0.895 ± 0.033,0.917 ± 0.020,0.106 ± 0.071,0.029 ± 0.056

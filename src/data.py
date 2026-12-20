@@ -24,6 +24,9 @@ DATASETS = {
     "pangenome": "moradigaravand/processed/pangenome.npz",    # Phase 2: gene table, ~1,900 isolates
     "snps": "moradigaravand/processed/snps.npz",              # Phase 2: SNPs vs K-12, same isolates
     "combined": "moradigaravand/processed/combined.npz",      # Phase 2: genes + SNPs side by side
+    # Phase 3: expression. A different cohort *and a different species*
+    # (Khaledi et al.'s P. aeruginosa); see docs/transcriptomics_cohort.md.
+    "rna": "khaledi/processed/rna.npz",
 }
 
 
@@ -56,7 +59,7 @@ def load_processed(cfg, dataset="giessen"):
     """Load a cached dataset (see DATASETS)."""
     path = cfg["data_dir"] / DATASETS[dataset]
     if not path.exists():
-        step = "src.prepare" if dataset == "giessen" else "src.prepare_pangenome"
+        step = {"giessen": "src.prepare", "rna": "src.prepare_rna"}.get(dataset, "src.prepare_pangenome")
         raise FileNotFoundError(f"{path} not found. Run `python -m {step}` first.")
     with np.load(path) as d:
         return {k: d[k] for k in d.files}
