@@ -4,6 +4,12 @@
 
 Predicting antimicrobial resistance (AMR) in *E. coli* by combining whole-genome sequencing, pangenome gene content, and transcriptomics in a single explainable deep-learning model.
 
+## How it fits together
+
+![The pipeline, from raw reads to scored models](docs/pipeline.png)
+
+Step by step, with the command and the real runtime for each: [docs/pipeline.md](docs/pipeline.md).
+
 ## The project in plain English
 
 Bacteria that shrug off antibiotics are one of medicine's biggest headaches. Today, labs find out whether a drug will work by growing the bacteria with the drug and waiting, often for days. This project asks whether we can read the answer straight from the bacterium's DNA (and RNA) instead.
