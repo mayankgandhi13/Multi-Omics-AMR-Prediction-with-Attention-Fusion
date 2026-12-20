@@ -1,0 +1,132 @@
+/*
+ * The whole project on one page: raw data in at the left, scores out at the right.
+ *
+ * Render with Graphviz (brew install graphviz / conda install graphviz):
+ *   dot -Tsvg docs/pipeline.dot -o docs/pipeline.svg
+ *   dot -Tpng -Gdpi=140 docs/pipeline.dot -o docs/pipeline.png
+ *
+ * Shapes:  folder = data as it arrives,  box = a step that runs,
+ *          cylinder = a cached .npz dataset,  oval = a model being trained,
+ *          note = a results file.
+ * Colours: blue = SNP evidence, green = gene content, amber = expression,
+ *          purple = models, red = the no-machine-learning yardstick.
+ * Dashed = not built yet.
+ */
+digraph amr {
+    rankdir=LR;
+    bgcolor="white";
+    label=<<br/><font point-size="10" color="#55606b">Runs on Northeastern Explorer (SLURM): one Apptainer image for the Python stack, BioContainers per tool, data on /scratch, job arrays for the per-isolate steps.<br/>Dashed = not built yet. Shapes: folder = data as it arrives, box = a step, cylinder = a cached dataset, oval = a model, note = results.</font>>;
+    labelloc="b"; labeljust="c";
+    newrank=true;
+    ranksep=0.75;
+    nodesep=0.30;
+    fontname="Helvetica";
+    node [fontname="Helvetica", fontsize=10, style="filled,rounded", shape=box,
+          color="#9aa5b1", fillcolor="#f4f6f8", penwidth=1.1, margin="0.12,0.07"];
+    edge [fontname="Helvetica", fontsize=9, color="#7a8794", arrowsize=0.7];
+    graph [fontname="Helvetica", fontsize=11, labeljust="l", style="rounded",
+           color="#c7ced6", penwidth=1.2];
+
+    /* ================= Phase 1: the published SNP matrix ================= */
+    subgraph cluster_p1 {
+        label=<<b>Phase 1</b>  &#183; Giessen: 809 E. coli isolates  &#183; <i>done</i>>;
+        fontcolor="#1f4e79"; color="#bcd4ea"; bgcolor="#f7fbff";
+
+        giessen   [label="Giessen SNP matrix\n+ R/S labels\nRen et al. 2022", shape=folder, fillcolor="#e3eefa", color="#8fb4d9"];
+        prepare   [label="src.prepare\nfamilies from\nSNP distance"];
+        ds_giessen[label="dataset.npz\n809 x 61k SNPs", shape=cylinder, fillcolor="#e3eefa", color="#8fb4d9"];
+        p1_models [label="LR  SVM  RF\n1D CNN  2D CNN\nlabel / one-hot / FCGR", shape=oval, fillcolor="#ede7f6", color="#b3a2d4"];
+
+        giessen -> prepare -> ds_giessen -> p1_models;
+    }
+
+    /* ================= Phase 2: build the evidence from reads ================= */
+    subgraph cluster_p2 {
+        label=<<b>Phase 2</b>  &#183; Moradigaravand: 1,936 E. coli isolates  &#183; <i>done</i>>;
+        fontcolor="#1f6b45"; color="#b8dcc6"; bgcolor="#f6fcf8";
+
+        ena     [label="ENA reads\n+ S/I/R phenotypes", shape=folder, fillcolor="#e2f3e9", color="#8dc5a4"];
+        fastp   [label="fastp\ntrim adapters\nand poor ends"];
+        shovill [label="Shovill / SPAdes\nassemble"];
+        qc      [label="src.assembly_qc\nlength, contigs, N50\n1,921 pass"];
+        bakta   [label="Bakta\nannotate"];
+        panaroo [label="Panaroo\npangenome"];
+        snippy  [label="Snippy\nvs K-12 MG1655"];
+        prep_pg [label="src.prepare_pangenome"];
+        prep_snp[label="src.prepare_snps"];
+        ds_genes[label="pangenome.npz\n7,700 genes", shape=cylinder, fillcolor="#e2f3e9", color="#8dc5a4"];
+        ds_snps [label="snps.npz\n322k positions", shape=cylinder, fillcolor="#e3eefa", color="#8fb4d9"];
+        ds_comb [label="combined.npz\ngenes + SNPs", shape=cylinder, fillcolor="#eef3e9", color="#a9c08d"];
+
+        ena -> fastp -> shovill -> qc;
+        qc -> bakta -> panaroo -> prep_pg -> ds_genes;
+        qc -> snippy -> prep_snp -> ds_snps;
+        prep_snp -> ds_comb;
+        ds_genes -> ds_comb [style=dashed, arrowhead=none];
+    }
+
+    /* ================= Phase 3: the expression layer ================= */
+    subgraph cluster_p3 {
+        label=<<b>Phase 3</b>  &#183; Khaledi: 414 P. aeruginosa isolates  &#183; <i>expression done, genomes running</i>>;
+        fontcolor="#8a5a00"; color="#efd9a8"; bgcolor="#fffcf5";
+
+        geo      [label="GEO GSE123544\nexpression matrix\n+ CLSI S/R labels", shape=folder, fillcolor="#fdf0d5", color="#ddb96a"];
+        sra      [label="SRA PRJNA526797\n414 genomes", shape=folder, fillcolor="#fdf0d5", color="#ddb96a"];
+        prep_rna [label="src.prepare_rna\nlog2 CPM,\ndrop quiet loci"];
+        reuse    [label="same pipeline,\nCOHORT=khaledi\nPA14 ref, 6.3 Mb", style="filled,rounded,dashed"];
+        ds_rna   [label="rna.npz\n5,228 loci", shape=cylinder, fillcolor="#fdf0d5", color="#ddb96a"];
+        ds_pa    [label="genes + SNPs\n+ lineage families", shape=cylinder, style="filled,dashed", fillcolor="#f7f7f7", color="#b0b0b0"];
+
+        geo -> prep_rna -> ds_rna;
+        sra -> reuse -> ds_pa [style=dashed];
+    }
+
+    /* The no-machine-learning yardstick: same assemblies, no training at all. */
+    rule [label="AMRFinderPlus\nlook the genes up in the book:\nno training, no folds", fillcolor="#fdeaea", color="#e0a3a3"];
+    qc -> rule [label="assemblies"];
+
+    /* ================= the shared, honest comparison ================= */
+    hub [label="shared 5-fold splits\nrandom  vs  lineage-aware\n(clonal families never straddle\ntrain and test)", fillcolor="#eef1f4", color="#8e99a4", penwidth=1.4];
+
+    /* ================= Phase 4: models, fusion, interpretation ================= */
+    subgraph cluster_p4 {
+        label=<<b>Phase 4</b>  &#183; models, fusion and interpretation>;
+        fontcolor="#4a2f73"; color="#cfc2e6"; bgcolor="#faf8ff";
+
+        baselines [label="src.baselines\nLR / SVM / RF\nin-fold top-K", shape=oval, fillcolor="#ede7f6", color="#b3a2d4"];
+        fusion    [label="src.fusion\nattention fusion:\none encoder per source,\nlearned trust weights", shape=oval, fillcolor="#ede7f6", color="#b3a2d4"];
+        ablation  [label="src.ablation\nevery subset of sources:\n3 now, 7 with expression", shape=oval, fillcolor="#ede7f6", color="#b3a2d4"];
+        explain   [label="src.explain\ninterventional\nTreeSHAP"];
+        summarize [label="src.summarize"];
+
+        baselines -> summarize;
+        fusion -> summarize;
+        ablation -> summarize;
+    }
+
+    results [label="results/summary.csv\nAUROC  MCC  F1\nVME: resistant called susceptible\nME: susceptible called resistant\n+ attention weights, SHAP rankings",
+             shape=note, fillcolor="#fff9e6", color="#d9c48a"];
+
+    /* ---------------- how the phases feed the comparison ---------------- */
+    ds_genes -> hub;
+    ds_snps  -> hub;
+    ds_comb  -> hub;
+    ds_rna   -> hub [label="expression only,\nrandom split"];
+    ds_pa    -> hub [style=dashed, label="next"];
+
+    hub -> baselines;
+    hub -> fusion;
+    hub -> ablation;
+    hub -> explain;
+
+    p1_models -> summarize [style=dashed, label="same metrics"];
+    rule -> summarize [label="no-ML yardstick"];
+    summarize -> results;
+    explain -> results;
+
+    /* ---------------- where it all runs ---------------- */
+    { rank=sink; results; }
+    // Keep the yardstick beside the models it is measured against, so its
+    // arrow into the summary is short instead of sweeping over the figure.
+    { rank=same; rule; ablation; }
+}
