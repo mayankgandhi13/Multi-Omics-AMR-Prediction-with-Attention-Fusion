@@ -2,11 +2,10 @@
 
 ![The whole pipeline](pipeline.png)
 
-The figure is generated from [`pipeline.dot`](pipeline.dot); re-render it after an edit with:
+The figure is drawn by [`make_pipeline.py`](make_pipeline.py); edit the cards there and re-render with:
 
 ```bash
-dot -Tsvg docs/pipeline.dot -o docs/pipeline.svg
-dot -Tpng -Gdpi=140 docs/pipeline.dot -o docs/pipeline.png
+python docs/make_pipeline.py      # writes pipeline.svg, and pipeline.png if rsvg-convert is installed
 ```
 
 Everything below runs on Northeastern's Explorer cluster through SLURM, inside one Apptainer image for the Python stack plus one BioContainers image per bioinformatics tool. Data lives on `/scratch`, which is roomy and fast but gets purged, so every step is restartable and re-fetches what it needs. Times are what these runs actually took, not estimates.
