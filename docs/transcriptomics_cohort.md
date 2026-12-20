@@ -16,7 +16,7 @@ The third omics layer needs isolates with all three of genome, RNA-seq and a mea
 
 The three sources key on the same isolate names (`CH2500`, `CF592_Iso2`, ...), so joining them is a merge, not a detective job.
 
-Labelled isolates per drug (S vs R): ciprofloxacin 354, ceftazidime 358, tobramycin 334, meropenem 414.
+Labelled isolates per drug (S vs R, counted from the table itself): ciprofloxacin 358 (199 R / 159 S), ceftazidime 334 (165 R / 169 S), tobramycin 406 (130 R / 276 S), meropenem 354 (244 R / 110 S). Isolates called "intermediate" are left out, as elsewhere in this project.
 
 **Two of those drugs are ours.** Ciprofloxacin and ceftazidime appear in both cohorts, so the Phase 1/2 story about target mutations versus acquired genes can be asked again in a second species, with expression added.
 
