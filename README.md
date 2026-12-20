@@ -279,10 +279,14 @@ Two caveats worth stating plainly. The rule is scored on every labelled isolate 
 - [x] Ablation driver (`src/ablation.py`) — every non-empty subset of the omics sources (3 variants today, 7 once transcriptomics exists)
 - [x] Fusion / SHAP / ablation run on Explorer (`bash slurm/run_phase34.sh`); numbers in [Results](#results-attention-fusion-ablation-and-shap-phase-4)
 - [x] Rule-based baseline (AMRFinderPlus) — [results above](#results-the-rule-based-yardstick-amrfinderplus); it beats the models on GEN, ties on CTX/CTZ, loses on CIP
-- [ ] Transcriptomics branch — cohort found, see [docs/transcriptomics_cohort.md](docs/transcriptomics_cohort.md):
-  Khaledi et al. 2020's 414 *P. aeruginosa* isolates have expression (GEO GSE123544), genomes
-  (SRA PRJNA526797) and S/R labels for four drugs, two of them ours (CIP, CTZ). A different
+- [x] Transcriptomics cohort found and expression layer built — [docs/transcriptomics_cohort.md](docs/transcriptomics_cohort.md).
+  Khaledi et al. 2020's 414 *P. aeruginosa* isolates: expression (GEO GSE123544), genomes
+  (SRA PRJNA526797), S/R labels for four drugs, two of them ours (CIP, CTZ). A different
   species, so a parallel study rather than extra rows; no *E. coli* cohort pairs all three.
+  `scripts/get_pseudomonas_data.sh` + `src/prepare_rna.py` build it; expression alone gives
+  AUROC 0.95 (TOB), 0.89 (CIP), 0.89 (MEM), 0.80 (CTZ) on a random split.
+- [ ] Assemble those 414 genomes (Phase 2 pipeline) for lineage families and the gene/SNP layers
+- [ ] Full seven-variant ablation once all three layers exist
 
 ## Author
 
