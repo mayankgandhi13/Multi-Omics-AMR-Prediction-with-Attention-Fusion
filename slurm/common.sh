@@ -53,6 +53,19 @@ tool() {
     local image="$1"; shift
     apptainer exec --cleanenv --bind /scratch "$IMAGES/$image.sif" "$@"
 }
+# --- Cohorts ------------------------------------------------------------------
+# Phase 2 works on the Moradigaravand E. coli isolates; Phase 3 adds Khaledi's
+# P. aeruginosa ones, which go through exactly the same assembly pipeline.
+# Pick one with COHORT=khaledi before a job:  COHORT=khaledi bash slurm/run_assembly.sh
+export COHORT="${COHORT:-moradigaravand}"
+export COHORT_DIR="$AMR_DATA_DIR/$COHORT"
+# Expected genome size, handed to Shovill so it can skip its own estimate:
+# E. coli is about 5 Mb, P. aeruginosa about 6.3 Mb.
+case "$COHORT" in
+    khaledi) export GSIZE="${GSIZE:-6.3M}" ;;
+    *)       export GSIZE="${GSIZE:-5M}" ;;
+esac
+
 # Bakta's reference database (tens of GB), downloaded once by bakta_db.sbatch.
 export BAKTA_DB="/scratch/$USER/amr/bakta_db/db"
 
