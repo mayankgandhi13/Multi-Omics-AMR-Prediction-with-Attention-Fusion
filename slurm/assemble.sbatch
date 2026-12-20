@@ -41,22 +41,34 @@ patient_curl() {   # patient_curl <output> <url>
 }
 sleep $(( RANDOM % 90 ))
 
-urls=""
+# Ask ENA for the URLs and, just as usefully, how many bytes each file should be.
+# The size is what lets us tell "cut off halfway" apart from "arrived broken".
+urls=""; sizes=""
 for attempt in 1 2 3 4 5; do
-    urls=$(curl -sS --fail "https://www.ebi.ac.uk/ena/portal/api/filereport?accession=$RUN&result=read_run&fields=fastq_ftp" \
-           | tail -n 1 | cut -f2 | tr ';' ' ') || true
+    report=$(curl -sS --fail "https://www.ebi.ac.uk/ena/portal/api/filereport?accession=$RUN&result=read_run&fields=fastq_ftp,fastq_bytes" \
+             | tail -n 1) || true
+    urls=$(printf '%s' "$report" | cut -f2 | tr ';' ' ')
+    sizes=$(printf '%s' "$report" | cut -f3 | tr ';' ' ')
     [ -n "$urls" ] && break
     sleep $(( attempt * 30 ))
 done
 [ -n "$urls" ] || { echo "Could not get read URLs for $RUN from ENA"; exit 1; }
+set -- $sizes
 
 for url in $urls; do
+    want="$1"; shift                                  # bytes ENA says this file should be
     file="$READS/$(basename "$url")"
     # A file already on disk gets the same check; a corrupt one is fetched again.
     if [ -s "$file" ] && gzip -t "$file" 2>/dev/null; then continue; fi
     rm -f "$file"
-    patient_curl "$file.partial" "https://$url"
-    if ! gzip -t "$file.partial" 2>/dev/null; then   # complete-looking but corrupt: start over next time
+    patient_curl "$file.partial" "https://$url" || true
+    got=$(stat -c %s "$file.partial" 2>/dev/null || echo 0)
+    if [ -n "$want" ] && [ "$got" -lt "$want" ]; then
+        # Still short. The biggest files in a cohort can need several goes, so we
+        # keep what we have: curl -C - picks up from here when the job runs again.
+        echo "Incomplete download: $url ($got of $want bytes kept for resume)"; exit 1
+    fi
+    if ! gzip -t "$file.partial" 2>/dev/null; then   # full size but garbled: start over next time
         rm -f "$file.partial"; echo "Corrupt download: $url"; exit 1
     fi
     mv "$file.partial" "$file"
