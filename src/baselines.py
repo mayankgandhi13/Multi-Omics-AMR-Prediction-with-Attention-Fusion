@@ -102,8 +102,11 @@ def main():
                     # chi2 asks "does this yes/no feature turn up more often in
                     # resistant isolates?"; expression is a quantity, so it gets
                     # ANOVA ("is this gene's level different between the groups?").
-                    test = f_classif if enc == "expression" else chi2
-                    picker = SelectKBest(test, k=min(args.top, X.shape[1])).fit(X[train], y[train])
+                    # (Named "judge", not "test": `test` already holds this
+                    # fold's test isolates, and borrowing the name would quietly
+                    # hand the row indices to the scorer.)
+                    judge = f_classif if enc == "expression" else chi2
+                    picker = SelectKBest(judge, k=min(args.top, X.shape[1])).fit(X[train], y[train])
                     Xf = X[:, picker.get_support(indices=True)]
                 model = make_model(name, cfg["seed"], scale=enc == "expression").fit(Xf[train], y[train])
                 prob = resistance_score(model, Xf[test])
