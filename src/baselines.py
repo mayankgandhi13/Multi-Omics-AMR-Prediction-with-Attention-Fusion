@@ -20,7 +20,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
-from .data import get_labels, load_config, load_processed
+from .data import DATASETS, get_labels, load_config, load_processed
 from .encoding import one_hot
 from .metrics import score
 from .splits import make_folds
@@ -64,16 +64,19 @@ def main():
     ap.add_argument("--antibiotic", required=True)
     ap.add_argument("--split", choices=["random", "lineage"], default="lineage")
     ap.add_argument("--models", nargs="+", default=["LR", "SVM", "RF"])
-    ap.add_argument("--dataset", choices=["giessen", "pangenome", "snps", "combined", "rna"], default="giessen")
+    ap.add_argument("--dataset", choices=sorted(DATASETS), default="giessen")
     ap.add_argument("--encodings", nargs="+", choices=["label", "onehot", "genes", "expression"],
-                    help="SNP encodings for giessen/snps (default: label onehot); pangenome/combined are 0/1 "
-                         "already, rna is log2 CPM")
+                    help="SNP encodings for the SNP tables (default: label onehot); gene and combined "
+                         "tables are 0/1 already, rna is log2 CPM")
     ap.add_argument("--top", type=int,
                     help="keep only the K features most linked to resistance, picked inside each training fold")
     args = ap.parse_args()
-    if args.dataset in ("pangenome", "combined"):
+    # What a dataset holds, not which cohort it came from, decides the encoding:
+    # a gene table is a gene table whether the bug is E. coli or P. aeruginosa.
+    kind = args.dataset.split("_")[-1] if "_" in args.dataset else args.dataset
+    if kind in ("pangenome", "genes", "combined"):
         args.encodings = ["genes"]   # already a 0/1 table: nothing to encode
-    elif args.dataset == "rna":
+    elif kind == "rna":
         args.encodings = ["expression"]   # log2 CPM: numbers, not categories
     elif not args.encodings:
         # The chi-squared test behind --top needs yes/no columns; label codes
