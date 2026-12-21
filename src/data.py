@@ -42,6 +42,7 @@ COHORTS = {
         # Moradigaravand's table spells the verdict out: "R", "S", or "I" for
         # intermediate, which we leave out rather than guess at.
         "phenotypes": ("metadata.csv", "Lane.accession"),
+        "verdict": "letters",
         "drugs": {"CIP": "CIP", "CTX": "CTX", "CTZ": "CTZ", "GEN": "GEN"},
     },
     "khaledi": {
@@ -51,6 +52,7 @@ COHORTS = {
         # CLSI call. Different drugs, because this is a different bug: no
         # cefotaxime or gentamicin, but tobramycin and meropenem instead.
         "phenotypes": ("raw/phenotypes.txt", None),
+        "verdict": "numbers",
         "drugs": {"CIP": "Ciprofloxacin_S-vs-R", "CTZ": "Ceftazidim_S-vs-R",
                   "TOB": "Tobramycin_S-vs-R", "MEM": "Meropenem_S-vs-R"},
     },
@@ -76,8 +78,11 @@ def load_phenotypes(cfg, cohort):
     out = pd.DataFrame(index=table.index)
     for drug, column in spec["drugs"].items():
         col = table[column]
-        # Letters need translating; numbers are already what we want.
-        out[drug] = col.map(LETTER_LABEL) if col.dtype == object else pd.to_numeric(col, errors="coerce")
+        # Which style this cohort writes in is a fact about the study, so we
+        # look it up rather than guess from the column. (Guessing from the dtype
+        # went quietly wrong: pandas 3 calls a text column "str", not "object",
+        # so every R and S was read as an unparseable number and became NaN.)
+        out[drug] = col.map(LETTER_LABEL) if spec["verdict"] == "letters" else pd.to_numeric(col, errors="coerce")
     return out
 
 
