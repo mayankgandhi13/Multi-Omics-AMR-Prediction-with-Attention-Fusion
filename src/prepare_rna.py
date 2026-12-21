@@ -24,14 +24,16 @@ Two honest caveats, both recorded in the saved file:
   ceftazidime (shared with the rest of the project), plus tobramycin and
   meropenem. The features are P. aeruginosa loci; nothing here lines up with the
   E. coli tables, so it is a parallel study, not extra rows.
-- There are no lineage families yet, because they need the genomes (SRA
-  PRJNA526797). Until then every isolate is its own family, which makes a
-  "lineage" split no stricter than a random one. See docs/transcriptomics_cohort.md.
+- Lineage families come from the genomes of the same isolates (the gene table
+  built by src.prepare_pangenome --cohort khaledi). If that table has not been
+  built yet, every isolate becomes its own family, a "lineage" split is then no
+  stricter than a random one, and the saved lineage_known flag says so.
+  See docs/transcriptomics_cohort.md.
 """
 import numpy as np
 import pandas as pd
 
-from .data import DATASETS, load_config
+from .data import DATASETS, load_config, load_processed
 
 # The phenotype table's column per drug, using the plain S-vs-R columns
 # (isolates called "intermediate" are left out, as elsewhere in this project).
@@ -49,6 +51,35 @@ def log_cpm(counts):
     totals = counts.sum(axis=1, keepdims=True)
     totals[totals == 0] = 1
     return np.log2(counts / totals * 1e6 + 1).astype(np.float32)
+
+
+def borrow_lineage(cfg, isolates):
+    """
+    Lineage families for these isolates, taken from their genomes.
+
+    Returns (families, known). If the gene table is not built yet, or does not
+    cover every isolate here, each isolate becomes its own family and known is
+    False, so a later script can see that a "lineage" split means nothing.
+    """
+    try:
+        genes = load_processed(cfg, "khaledi_genes")
+    except (FileNotFoundError, KeyError):
+        print("  no gene table yet, so no families: every isolate stands alone")
+        return np.arange(len(isolates)), False
+
+    family = dict(zip(genes["isolates"].astype(str), genes["lineage"]))
+    missing = [i for i in isolates if i not in family]
+    if missing:
+        print(f"  {len(missing)} isolates have no genome ({', '.join(missing[:3])}...): "
+              "falling back to one family each")
+        return np.arange(len(isolates)), False
+
+    lineage = np.array([family[i] for i in isolates])
+    sizes = np.bincount(lineage)
+    sizes = sizes[sizes > 0]
+    print(f"  {len(sizes)} families from the genomes; the biggest holds {sizes.max()} isolates "
+          f"({sizes.max() / len(isolates):.0%})")
+    return lineage, True
 
 
 def main():
@@ -84,10 +115,12 @@ def main():
     X, features = X[:, keep], expr.columns[keep].to_numpy(str)
     print(f"  {X.shape[1]:,} of {len(keep):,} loci vary by at least {MIN_STD} log2-CPM")
 
-    # No genomes yet, so no families: each isolate stands alone. A lineage split
-    # on this is therefore no stricter than a random one, and the saved flag
-    # says so rather than letting a later script assume otherwise.
-    lineage = np.arange(len(shared))
+    # Families come from the genomes of these same isolates. Expression cannot
+    # tell us who is related to whom (two unrelated isolates under the same
+    # stress look alike), so we borrow the answer from the gene table and match
+    # on isolate name.
+    print("Borrowing lineage families from the genomes...")
+    lineage, lineage_known = borrow_lineage(cfg, shared)
 
     out = cfg["data_dir"] / DATASETS["rna"]
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -95,7 +128,7 @@ def main():
                         isolates=np.array(shared, dtype=str), features=features,
                         antibiotics=np.array(antibiotics, dtype=str),
                         organism=np.array("Pseudomonas aeruginosa"),
-                        lineage_known=np.array(False))
+                        lineage_known=np.array(lineage_known))
     print(f"Saved {out}: {X.shape[0]} isolates x {X.shape[1]:,} loci")
 
 
