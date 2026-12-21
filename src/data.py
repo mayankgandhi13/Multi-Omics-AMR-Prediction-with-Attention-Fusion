@@ -24,10 +24,61 @@ DATASETS = {
     "pangenome": "moradigaravand/processed/pangenome.npz",    # Phase 2: gene table, ~1,900 isolates
     "snps": "moradigaravand/processed/snps.npz",              # Phase 2: SNPs vs K-12, same isolates
     "combined": "moradigaravand/processed/combined.npz",      # Phase 2: genes + SNPs side by side
-    # Phase 3: expression. A different cohort *and a different species*
-    # (Khaledi et al.'s P. aeruginosa); see docs/transcriptomics_cohort.md.
-    "rna": "khaledi/processed/rna.npz",
+    # Phase 3: a different cohort *and a different species* (Khaledi et al.'s
+    # P. aeruginosa), with all three views; see docs/transcriptomics_cohort.md.
+    "rna": "khaledi/processed/rna.npz",                       # expression
+    "khaledi_genes": "khaledi/processed/pangenome.npz",       # gene table
+    "khaledi_snps": "khaledi/processed/snps.npz",             # SNPs vs PA14
+    "khaledi_combined": "khaledi/processed/combined.npz",     # genes + SNPs
 }
+
+# A cohort is one study: its own folder, its own drugs, and its own way of
+# writing down "resistant" or "susceptible". Everything downstream speaks our
+# four-letter drug codes, so the translation happens here and nowhere else.
+COHORTS = {
+    "moradigaravand": {
+        "organism": "Escherichia coli",
+        "reference": "K-12 MG1655",
+        # Moradigaravand's table spells the verdict out: "R", "S", or "I" for
+        # intermediate, which we leave out rather than guess at.
+        "phenotypes": ("metadata.csv", "Lane.accession"),
+        "drugs": {"CIP": "CIP", "CTX": "CTX", "CTZ": "CTZ", "GEN": "GEN"},
+    },
+    "khaledi": {
+        "organism": "Pseudomonas aeruginosa",
+        "reference": "PA14",
+        # Khaledi's table is already 0/1 per drug, in columns named after the
+        # CLSI call. Different drugs, because this is a different bug: no
+        # cefotaxime or gentamicin, but tobramycin and meropenem instead.
+        "phenotypes": ("raw/phenotypes.txt", None),
+        "drugs": {"CIP": "Ciprofloxacin_S-vs-R", "CTZ": "Ceftazidim_S-vs-R",
+                  "TOB": "Tobramycin_S-vs-R", "MEM": "Meropenem_S-vs-R"},
+    },
+}
+
+LETTER_LABEL = {"R": 1.0, "S": 0.0}   # "I" (intermediate) and blanks become NaN: not used
+
+
+def load_phenotypes(cfg, cohort):
+    """
+    One cohort's R/S table, as a frame indexed by isolate with our drug codes
+    for columns and 1 / 0 / NaN for resistant / susceptible / not usable.
+
+    Both studies record the same thing in different handwriting, so this is the
+    one place that has to know which is which.
+    """
+    spec = COHORTS[cohort]
+    path, index_col = spec["phenotypes"]
+    table = pd.read_csv(cfg["data_dir"] / cohort / path,
+                        sep="\t" if str(path).endswith(".txt") else ",",
+                        encoding="utf-8-sig")
+    table = table.set_index(index_col or table.columns[0])
+    out = pd.DataFrame(index=table.index)
+    for drug, column in spec["drugs"].items():
+        col = table[column]
+        # Letters need translating; numbers are already what we want.
+        out[drug] = col.map(LETTER_LABEL) if col.dtype == object else pd.to_numeric(col, errors="coerce")
+    return out
 
 
 def load_config(path=ROOT / "config.yaml"):
@@ -59,7 +110,12 @@ def load_processed(cfg, dataset="giessen"):
     """Load a cached dataset (see DATASETS)."""
     path = cfg["data_dir"] / DATASETS[dataset]
     if not path.exists():
-        step = {"giessen": "src.prepare", "rna": "src.prepare_rna"}.get(dataset, "src.prepare_pangenome")
+        step = {"giessen": "src.prepare", "rna": "src.prepare_rna",
+                "snps": "src.prepare_snps", "combined": "src.prepare_snps",
+                "khaledi_snps": "src.prepare_snps --cohort khaledi",
+                "khaledi_combined": "src.prepare_snps --cohort khaledi",
+                "khaledi_genes": "src.prepare_pangenome --cohort khaledi",
+                }.get(dataset, "src.prepare_pangenome")
         raise FileNotFoundError(f"{path} not found. Run `python -m {step}` first.")
     with np.load(path) as d:
         return {k: d[k] for k in d.files}
