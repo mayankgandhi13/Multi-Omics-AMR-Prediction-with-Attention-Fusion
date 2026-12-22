@@ -53,11 +53,12 @@ def test_turning_a_locus_up_can_push_either_way():
 
 def test_a_rare_gene_is_judged_by_its_carriers_only():
     # One isolate in ten carries the gene, and it gets a big shove towards
-    # resistant; the nine without each get a small shove the other way.
-    # Averaging over everyone would call this gene protective, which is backwards.
+    # resistant; the nine without each get a smaller shove the other way, and
+    # nine small shoves outweigh one big one. Averaging over everyone would call
+    # this gene protective, which is backwards.
     X = np.zeros((10, 1), dtype=np.int8)
     X[0, 0] = 1
-    sv = np.full((10, 1), -0.05)
+    sv = np.full((10, 1), -0.2)
     sv[0, 0] = 0.9
     y = np.array([1] + [0] * 9)
 
