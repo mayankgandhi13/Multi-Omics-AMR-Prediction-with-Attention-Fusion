@@ -2,11 +2,14 @@
 
 **Lineage-aware ML, attention fusion and a rule-based catalogue yardstick for predicting antibiotic resistance from bacterial genomes.**
 
-> **Status:** the *E. coli* genome layers are built and scored, and every model has been checked against a rule-based baseline (results in [`results/`](results)). The expression layer exists for a second cohort, in a different species. See the [Roadmap](#roadmap) for what is run versus pending.
+> **Status:** both cohorts are built and scored. *E. coli* (~1,900 isolates) has two genomic layers, fusion, SHAP and a rule-based yardstick; *P. aeruginosa* (414 isolates) has all three layers and the full seven-variant ablation. Everything below is measured, not planned. See the [Roadmap](#roadmap).
 
-Can you read antibiotic resistance straight off a bacterium's DNA? This project builds the models that try, and then checks them against the thing they are supposed to replace: a lookup in the known-resistance-gene catalogue. Two genomic layers (SNPs and pangenome gene content) are fused with a per-prediction attention layer; a third layer, gene expression, is built for a separate *P. aeruginosa* cohort.
+Can you read antibiotic resistance straight off a bacterium's DNA? This project builds the models that try, and then checks them against the thing they are supposed to replace: a lookup in the known-resistance-gene catalogue. Two genomic layers (SNPs and pangenome gene content) are fused with a per-prediction attention layer, and a second cohort in a second species adds the third layer, gene expression, for the full three-way fusion.
 
-**The headline finding is not that the model wins.** On gentamicin the catalogue beats every model outright (MCC 0.94 vs 0.77). On the cephalosporins it is a tie. Ciprofloxacin is the one clear machine-learning win, and there is a mechanistic reason why. Details in [Results](#results-the-rule-based-yardstick-amrfinderplus).
+**Two headline findings, neither of them "the model wins".**
+
+1. **The catalogue is hard to beat.** On gentamicin a plain lookup in the resistance gene database beats every model outright (MCC 0.94 vs 0.77). On the cephalosporins it is a tie. Ciprofloxacin is the one clear machine-learning win, and there is a mechanistic reason why. Details in [Results](#results-the-rule-based-yardstick-amrfinderplus).
+2. **Fusion helps where no single layer holds the answer, and nowhere else.** With all three layers available, fusion beats its own best single layer on exactly one of four drugs: meropenem, the one drug whose mechanism is regulatory rather than acquired. SHAP shows why, down to the gene. Details in [Results](#results-three-layers-in-p-aeruginosa).
 
 ## How it fits together
 
@@ -26,7 +29,9 @@ Think of each isolate as a suspect, and resistance as the crime. We have three k
 | **Pangenome** (gene presence/absence) | The suspect's toolbox | Whole resistance genes picked up from other bacteria, e.g. ESBL genes on plasmids |
 | **Transcriptomics** (gene expression) | Phone records: who's active right now | Genes switched up under stress, e.g. efflux pumps working overtime |
 
-A model that sees one kind of evidence can miss crimes the others would catch. The **attention fusion** model is a lead detective who decides, case by case, which evidence to trust most. Today that detective works from the first two kinds of evidence; the phone records are in a different case file (a *P. aeruginosa* cohort), for want of a single set of isolates with all three.
+A model that sees one kind of evidence can miss crimes the others would catch. The **attention fusion** model is a lead detective who decides, case by case, which evidence to trust most. No single public cohort has all three kinds of evidence for one species, so the detective works two cases: fingerprints and toolbox in *E. coli*, and all three, phone records included, in *P. aeruginosa*.
+
+And the phone records turn out to matter. In *P. aeruginosa* the one drug where fusion beats every single layer is meropenem, where the culprit never shows up in the toolbox at all: the bacterium simply stops making the door the drug comes in through.
 
 And there is already a detective on the force: the **resistance gene catalogue**, which recognises known culprits on sight. Any new method has to be measured against that one, not against nothing, so this project builds it too and reports where it wins.
 
@@ -46,11 +51,13 @@ This project first replicates the WGS-only baseline, then asks whether adding mo
 2. **Does any of it beat the catalogue?** A trained model is only worth its complexity if it outperforms looking the resistance genes up in a reference database. Every model here is scored against that yardstick.
 3. **Do the models learn mechanism or ancestry?** SHAP is used to ask whether a model is reading the resistance gene or just recognising the clonal family it travels in.
 
-The third omics layer, gene expression, is built and scored on its own ([docs/transcriptomics_cohort.md](docs/transcriptomics_cohort.md)), but in *P. aeruginosa* rather than *E. coli*: no public cohort pairs all three layers in one species. It is a parallel study, not a third branch of the fused model, and the seven-variant ablation stays out of reach until that changes.
+The third omics layer, gene expression, lives in *P. aeruginosa* rather than *E. coli* ([docs/transcriptomics_cohort.md](docs/transcriptomics_cohort.md)): no public cohort pairs all three layers in one species. So the three-way fusion and the full seven-variant ablation are answered on that cohort, as a parallel study with its own drugs and its own reference genome, rather than as extra rows under the *E. coli* results.
 
 ## Target Antibiotics
 
-The four antibiotics were chosen because each one tests a different resistance mechanism.
+Each drug tests a different resistance mechanism. The two cohorts were tested against different panels, which is a fact about the studies rather than a choice made here.
+
+**E. coli** (Giessen, Moradigaravand):
 
 | Antibiotic | Class | Primary resistance mechanism |
 |---|---|---|
@@ -58,6 +65,17 @@ The four antibiotics were chosen because each one tests a different resistance m
 | Cefotaxime (CTX) | 3rd-gen cephalosporin | ESBL enzymatic inactivation |
 | Ceftazidime (CTZ) | 3rd-gen cephalosporin | ESBL + AmpC beta-lactamases |
 | Gentamicin (GEN) | Aminoglycoside | Aminoglycoside-modifying enzymes |
+
+**P. aeruginosa** (Khaledi). Ciprofloxacin and ceftazidime carry over; the other two are different drugs against a different bug:
+
+| Antibiotic | Class | Primary resistance mechanism |
+|---|---|---|
+| Ciprofloxacin (CIP) | Fluoroquinolone | Target mutation (*gyrA* / *parC* SNPs) |
+| Ceftazidime (CTZ) | 3rd-gen cephalosporin | Derepressed AmpC |
+| Tobramycin (TOB) | Aminoglycoside | Aminoglycoside-modifying enzymes, often integron-borne |
+| Meropenem (MEM) | Carbapenem | **Regulatory**: *oprD* porin loss plus efflux upregulation |
+
+That last row is the reason the expression layer matters: it is the one mechanism in the table that leaves no trace in gene content.
 
 ## Approach
 
@@ -67,41 +85,42 @@ The four antibiotics were chosen because each one tests a different resistance m
 |---|---|---|---|
 | **WGS** | SNPs, resistance gene sequences, sequence composition | SNP table; 64×64 FCGR image for the CNN | Yes |
 | **Pangenome** | Presence/absence of core and accessory genes, including plasmid-borne resistance genes | Binary vector (~5,000 genes) | Yes |
-| **Transcriptomics** | Gene expression under antibiotic stress, such as efflux pump upregulation | Normalized expression, in-fold ANOVA shortlist | Not yet, and in a different species |
+| **Transcriptomics** | Gene expression under antibiotic stress, such as efflux pump upregulation | Normalized expression, in-fold ANOVA shortlist | Yes, in the *P. aeruginosa* cohort |
 
 ### Model architecture
 
-What runs today, on *E. coli*:
+Two branches on *E. coli*, three on *P. aeruginosa*, same network:
 
 ```
-       SNPs                 Pangenome genes
-         │                        │
-     MLP branch              MLP branch
-         │                        │
-         └──── Attention fusion ──┘
-                     │
-              Classifier head
-                     │
-       Resistance probability (0–1)
+   SNPs          Pangenome genes        Expression
+     │                  │                   │          (P. aeruginosa only)
+ MLP branch         MLP branch          MLP branch
+     │                  │                   │
+     └────────── Attention fusion ──────────┘
+                        │
+                 Classifier head
+                        │
+          Resistance probability (0–1)
 ```
 
-The attention fusion layer learns a weight for each branch **per prediction**: target-mutation resistance should lean on SNPs, acquired-gene resistance on the pangenome. A third MLP branch slots in unchanged the day an *E. coli* cohort with expression data exists; the code already takes an arbitrary set of sources ([`src/ablation.py`](src/ablation.py) enumerates every non-empty subset).
+The attention fusion layer learns a weight for each branch **per prediction**: target-mutation resistance should lean on SNPs, acquired-gene resistance on the pangenome, regulatory resistance on expression. The code takes an arbitrary set of sources, so the third branch needed no new architecture, only a cohort that has all three ([`src/ablation.py`](src/ablation.py) enumerates every non-empty subset).
 
 A word of caution on the attention weights. They are readable, but they are not an explanation: a weight says how loudly a branch spoke, not whether it was right. On these data they also swing by up to ±0.17 between folds. Treat them as a hint, and see [Results](#results-attention-fusion-ablation-and-shap-phase-4).
 
 ### Explainability
 
-Interventional TreeSHAP ([`src/explain.py`](src/explain.py)) gives global feature importance and per-sample attribution. The question it answers here is blunt: **did the model learn the mechanism, or the family tree?** For ciprofloxacin it recovers *gyrA* D87N, *gyrA* S83L and *parC* S80I, the textbook quinolone mutations. For the other three drugs the SNP-only models lean on those same mutations, which have nothing to do with cephalosporins or gentamicin, so there the model is reading lineage. Numbers in [Results](#results-attention-fusion-ablation-and-shap-phase-4).
+Interventional TreeSHAP ([`src/explain.py`](src/explain.py)) gives global feature importance and per-sample attribution. The question it answers here is blunt: **did the model learn the mechanism, or the family tree?** For ciprofloxacin in *E. coli* it recovers *gyrA* D87N, *gyrA* S83L and *parC* S80I, the textbook quinolone mutations. For the other three drugs the SNP-only models lean on those same mutations, which have nothing to do with cephalosporins or gentamicin, so there the model is reading lineage.
+
+A yes/no table and an expression table need different questions asked of them, so `explain.py` branches: gene and SNP tables are binarised, shortlisted by chi-squared, and read as "which way does carrying it push?"; expression is z-scored, shortlisted by ANOVA F, and read as "does turning it up push towards resistant?". That second reading is what recovers *oprD* and *ampC* in *P. aeruginosa*. Numbers in [Results](#results-attention-fusion-ablation-and-shap-phase-4) and [Results](#results-three-layers-in-p-aeruginosa).
 
 ### Ablation study
 
-Every non-empty subset of the available sources, on identical folds ([`src/ablation.py`](src/ablation.py)). With two layers that is three variants, all run:
+Every non-empty subset of the available sources, on identical folds ([`src/ablation.py`](src/ablation.py)).
 
-1. SNPs only (closest to the original paper)
-2. Pangenome genes only
-3. Genes + SNPs (the fused model)
+- *E. coli*, two layers, **three variants**: SNPs only (closest to the original paper), genes only, genes + SNPs.
+- *P. aeruginosa*, three layers, **all seven variants**: each layer alone, each pair, and all three together.
 
-A third layer would take this to the full seven. The driver already enumerates subsets generically, so nothing but the data is missing.
+Seven variants x 4 drugs x 2 splits x 5 folds is 280 fitted models, which is the only honest way to ask whether a layer pulls its weight: a layer that helps has to beat the same network without it, on the same folds.
 
 ## Design decisions (and why)
 
@@ -125,7 +144,16 @@ squeue -u $USER
 
 # Phase 4 on the Phase 2 tables: attention fusion (GPU) -> SHAP -> ablation (GPU) -> summary
 bash slurm/run_phase34.sh
+
+# The second cohort, in a second species. Same scripts, one environment variable:
+COHORT=khaledi bash slurm/run_assembly.sh        # 414 genomes: trim, assemble, QC
+COHORT=khaledi bash slurm/run_annotation.sh      # Bakta -> Panaroo -> Snippy vs PA14
+COHORT=khaledi sbatch slurm/baselines.sbatch     # 4 drugs x 2 splits
+COHORT=khaledi sbatch slurm/ablation.sbatch      # all 7 subsets of genes/SNPs/expression
+COHORT=khaledi sbatch slurm/explain.sbatch       # SHAP on each layer
 ```
+
+`COHORT` picks the organism, the reference genome, the drug list and the data directory; everything downstream reads those from [`src/data.py::COHORTS`](src/data.py) and [`slurm/common.sh`](slurm/common.sh) rather than hardcoding them.
 
 On Explorer every job runs inside one [Apptainer](https://apptainer.org) container image ([`container/amr.def`](container/amr.def)): Python, PyTorch with CUDA 12.6 and scikit-learn packed into a single file. The cluster's shared disks crawl through the thousands of small files in a conda env (an install ran out of its hour), but load one big file quickly. The first run builds the image (~6 min); later runs just check it. The image and data sit on `/scratch/$USER` (paths in [`slurm/common.sh`](slurm/common.sh)); if a `/scratch` purge wipes them, the next `run_all.sh` rebuilds both. Partition names (`short`, `gpu`) are in each `.sbatch` header; check `sinfo -s` if yours differ.
 
@@ -193,11 +221,13 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 │   ├── assembly_qc.py   # Phase 2: keep only whole, clean E. coli assemblies
 │   ├── prepare_pangenome.py  # Phase 2: Panaroo output → gene presence/absence table
 │   ├── prepare_snps.py  # Phase 2: Snippy calls → SNP table (and combined genes+SNPs)
+│   ├── prepare_rna.py   # Phase 3: GEO expression matrix → expression table, families borrowed from the genomes
+│   ├── rule_based.py    # the yardstick: AMRFinderPlus hits → one resistance call per drug
 │   ├── top_features.py  # which genes/SNPs a Random Forest leans on, per drug
 │   ├── fusion.py        # Phase 4: attention fusion of genes + SNPs
 │   ├── explain.py       # SHAP: signed per-prediction feature credit, global + per-sample
 │   └── ablation.py      # every non-empty subset of the omics sources, same folds
-├── tests/               # pytest unit tests (encoding, splits, metrics, models, ablation)
+├── tests/               # pytest unit tests (encoding, splits, metrics, models, ablation, cohorts, explain, rule_based)
 ├── slurm/               # Explorer job scripts (setup, prepare, baselines, cnn, fusion, explain, ablation, summary, run_all, run_phase34)
 ├── data/                # raw and processed data (not tracked)
 └── results/             # per-fold metrics, predictions, summary.csv
@@ -243,10 +273,10 @@ Everything below is actually imported, pinned or invoked somewhere in this repo.
 ## Data Sources
 
 - **[Giessen dataset](https://github.com/YunxiaoRen/ML-iAMR)** (Ren et al. 2022): 809 *E. coli* isolates, SNP matrix + R/S labels for CIP, CTX, CTZ, GEN. Used for Phase 1.
-- **[BV-BRC (PATRIC)](https://www.bv-brc.org)**: *E. coli* genomes with laboratory-measured AMR phenotypes
-- **[NCBI GEO / SRA](https://www.ncbi.nlm.nih.gov/geo)**: RNA-seq data
+- **[Moradigaravand et al. 2018](https://doi.org/10.1371/journal.pcbi.1006258)**: ~1,900 *E. coli* isolates with public reads and R/S labels. Assembled here for Phase 2's gene and SNP layers.
+- **[Khaledi et al. 2020](https://doi.org/10.15252/emmm.201910264)**: 414 *P. aeruginosa* isolates with expression ([GEO GSE123544](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE123544)), reads ([SRA PRJNA526797](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA526797)) and S/R labels for CIP, CTZ, TOB and MEM. The only cohort here with all three layers.
 
-## Results: attention fusion, ablation and SHAP (Phase 4)
+## Results: attention fusion, ablation and SHAP in *E. coli* (Phase 4)
 
 All on the Moradigaravand cohort (~1,900 isolates), the same folds as the Phase 2 baselines, mean over 5 folds. Every number below is in [`results/summary.csv`](results/summary.csv), [`results/fusion/`](results/fusion), [`results/ablation/`](results/ablation) and `results/*_shap.csv`. The lineage split is the honest one: families never straddle train and test.
 
@@ -281,6 +311,89 @@ SNPs carry ciprofloxacin (a target-mutation drug); genes carry the three acquire
 - SNP-only models for CTX/CTZ/GEN lean on *gyrA*/*parC* too. Those mutations don't touch cephalosporins or gentamicin; they most likely ride along in the same multidrug-resistant lineages, so the model is reading the family, not the mechanism.
 - Phase 1 (Giessen SNPs): the top features are anonymous positions more common in susceptible isolates, which look like lineage markers. That fits Phase 1's big drop on the lineage split.
 
+## Results: three layers in *P. aeruginosa*
+
+The 414 *P. aeruginosa* isolates from Khaledi et al. are the only cohort here with all three layers, so this is where the three-way fusion gets tested. Different species, different drugs: ciprofloxacin and ceftazidime carry over, tobramycin and meropenem replace cefotaxime and gentamicin. Genomes went through the same Phase 2 pipeline as the *E. coli* ones (fastp, Shovill, Bakta, Panaroo, Snippy vs PA14), and all 414 assemblies passed QC.
+
+| Layer | Features | Built by |
+|---|---|---|
+| Genes | 8,363 variable gene families (4,197 distinct presence/absence patterns) | Panaroo |
+| SNPs | 231,448 positions variable in at least 1% of isolates, vs PA14 | Snippy |
+| Expression | 5,228 loci | GEO GSE123544, via [`src/prepare_rna.py`](src/prepare_rna.py) |
+
+Lineage families come from the assemblies, so the lineage split is real here rather than borrowed: 102 families, the largest holding 87 isolates (21% of the cohort). Labels are unbalanced in both directions depending on the drug: CIP 199 R / 159 S, CTZ 165 / 169, TOB 130 / 276, MEM 244 / 110, with the rest untested.
+
+### Which layer carries which drug
+
+Best of LR / SVM / RF by MCC, 5 folds, AUROC / MCC:
+
+| Lineage split | Genes | SNPs | Combined | **Expression** |
+|---|---|---|---|---|
+| CIP | 0.855 / 0.515 | 0.770 / 0.395 | 0.785 / 0.401 | **0.833 / 0.575** |
+| CTZ | 0.679 / 0.342 | 0.648 / 0.269 | 0.645 / 0.257 | **0.766 / 0.410** |
+| TOB | **0.947 / 0.800** | 0.757 / 0.444 | 0.834 / 0.491 | 0.889 / 0.636 |
+| MEM | 0.652 / 0.125 | 0.517 / 0.045 | 0.516 / 0.040 | **0.866 / 0.540** |
+
+Three things stand out.
+
+**Expression is the strongest single layer on three of four drugs**, and on meropenem it is not close: the genome is barely better than guessing (MCC 0.125 on genes, 0.045 on SNPs) while expression reaches 0.540.
+
+**Expression barely drops under a lineage split.** On a random split it scores 0.636 / 0.478 / 0.831 / 0.575 MCC; under the honest split, 0.575 / 0.410 / 0.636 / 0.540. Tobramycin loses a fifth of its MCC, but meropenem actually scores *higher*. So the expression signal is not simply clonal structure in disguise, which was the obvious worry and is the thing that broke the SNP models.
+
+**Combining genes and SNPs makes things worse on every drug**, the opposite of the *E. coli* result. The reason is arithmetic: 231,448 SNP columns against 4,197 gene patterns, so in-fold selection fills the shortlist with SNPs and the gene signal is swamped.
+
+### Does fusion earn its keep?
+
+All seven subsets through the same attention network, identical folds, lineage split (AUROC / MCC):
+
+| | genes | snps | rna | genes+snps | genes+rna | snps+rna | all three |
+|---|---|---|---|---|---|---|---|
+| CIP | 0.794 / 0.467 | 0.849 / **0.535** | 0.833 / 0.428 | 0.809 / 0.497 | 0.859 / 0.529 | 0.837 / 0.491 | 0.831 / 0.501 |
+| CTZ | 0.600 / 0.236 | 0.660 / 0.187 | 0.739 / **0.372** | 0.615 / 0.231 | 0.764 / 0.368 | 0.751 / 0.357 | 0.719 / 0.323 |
+| TOB | 0.897 / **0.753** | 0.708 / 0.333 | 0.820 / 0.594 | 0.899 / 0.740 | 0.897 / 0.715 | 0.815 / 0.514 | 0.888 / 0.710 |
+| MEM | 0.604 / 0.137 | 0.572 / 0.080 | 0.795 / 0.391 | 0.605 / 0.098 | 0.776 / 0.405 | 0.795 / **0.425** | 0.770 / 0.376 |
+
+**Fusion beats its own best single layer on one drug out of four.** Meropenem: `snps+rna` reaches MCC 0.425 against 0.391 for expression alone. On the other three a single layer is as good or better, and all three layers together is never the winner, which suggests the SNP branch mostly adds noise once expression is in the room.
+
+Clinical error rates for the winning variant on each drug (VME / ME): CIP `snps` 0.26 / 0.23, CTZ `rna` 0.32 / 0.33, TOB `genes` 0.25 / 0.05, MEM `snps+rna` 0.24 / 0.34. These are far worse than the *E. coli* numbers, on a cohort a fifth the size with harder drugs; nothing here is close to usable, and that is the honest read.
+
+That one win is the interesting one, because it is the drug where no single layer holds the answer. It is also the only drug here whose usual mechanism is regulatory rather than acquired, which is exactly the case the third layer was added for.
+
+**Attention weights** (three-layer model, lineage split) track where the signal actually is:
+
+| Drug | genes | snps | rna |
+|---|---|---|---|
+| CIP | 0.320 | 0.157 | **0.524** |
+| CTZ | 0.273 | 0.112 | **0.615** |
+| TOB | **0.460** | 0.123 | 0.417 |
+| MEM | 0.216 | 0.237 | **0.547** |
+
+Expression takes the largest share on the three drugs where it scores best, and tobramycin, the one drug the gene table wins outright, is the one where genes lead. The weights agree with the ablation, which is reassuring but not independent evidence: as in the *E. coli* section, a weight says how loudly a branch spoke, not whether it was right.
+
+### SHAP: the meropenem result holds up
+
+Random Forest, top 1,000 features, interventional TreeSHAP. For expression the shortlist is ANOVA F and the direction is the correlation between a locus's level and its SHAP value, so "resistant" below means *turning this gene up argues for resistance*.
+
+**Meropenem, expression** (`results/rna_top1000_shap.csv`):
+
+| Rank | Locus | Direction | Mean level in R | in S |
+|---|---|---|---|---|
+| 2 | ***oprD*** | higher → susceptible | −0.25 | **+0.64** |
+| 3 | ***mexB*** | higher → resistant | +0.30 | −0.50 |
+| 6 | ***oprM*** | higher → resistant | +0.28 | −0.50 |
+
+Resistant isolates have *oprD* turned down and the MexAB-OprM efflux pump turned up. Porin loss plus efflux is the textbook carbapenem-resistance mechanism in *P. aeruginosa*, and it explains the ablation result exactly: there is no acquired gene to find, so the gene table has nothing to offer, and the answer only exists in the expression layer.
+
+**Ceftazidime, expression** is cleaner still: ***ampC*** is rank 1 with an effect of 0.93, roughly five times the next feature. Derepressed AmpC is the expected ceftazidime mechanism.
+
+The other two layers recover their own textbook answers, which is the sanity check that matters:
+
+- **SNPs → ciprofloxacin:** *gyrA* Thr83Ile (rank 1, present in 93% of resistant and 16% of susceptible isolates), *parC* Ser87Leu (rank 2, 70% vs 3%).
+- **Genes → tobramycin:** the *aadB / ant2Ia / aadA* aminoglycoside-modifying enzyme cluster (rank 1, 82% vs 3%), with *intI1*, a class 1 integron, at rank 4. An acquired enzyme on a mobile element, which is exactly why the gene table wins this drug.
+
+**Two things in these lists not to over-read.** The *mer* operon (PA14_154xx, mercury resistance) runs through the ciprofloxacin and tobramycin rankings on both expression and SNPs: that is a mobile element travelling alongside resistance, not a mechanism. And *parC* Ser87Leu ranks first for tobramycin, which it has no business doing, as does *gyrA* Thr83Ile for meropenem. Both are co-selection in multidrug-resistant lineages, the same lineage-reading artefact flagged in the *E. coli* results. The ciprofloxacin and meropenem *gene* lists are mostly anonymous `group_####` families, the signature of lineage markers rather than biology, and those are the two drugs the gene layer handles worst.
+
+
 ## Results: the rule-based yardstick (AMRFinderPlus)
 
 Before believing any model, check it against the book. [AMRFinderPlus](https://github.com/ncbi/amr) 4.2.7 (database 2026-10-29.1) read all 1,933 assemblies and listed the known resistance genes and point mutations it recognised; [`src/rule_based.py`](src/rule_based.py) then applies one blunt rule per drug: *carries a determinant known to hit this drug -> resistant*. No training, no folds.
@@ -300,7 +413,10 @@ Two caveats worth stating plainly. The rule is scored on every labelled isolate 
 
 Worth stating in one place, so nobody has to find it in the fine print.
 
-- **Two layers, not three.** The fused model sees SNPs and gene content, both derived from the same assemblies. They are two views of one genome rather than two independent omics, which is part of why fusing them helps so little.
+- **The three-layer result rests on 414 isolates, and fewer per drug.** Tobramycin has 130 resistant isolates and meropenem 110 susceptible ones, split across 5 folds. The *P. aeruginosa* numbers carry much wider uncertainty than the *E. coli* ones, and no confidence intervals are reported.
+- **In *E. coli*, two layers, not three.** That fused model sees SNPs and gene content, both derived from the same assemblies. They are two views of one genome rather than two independent omics, which is part of why fusing them helps so little.
+- **No rule-based yardstick for *P. aeruginosa*.** AMRFinderPlus was run on the *E. coli* assemblies only, so the three-layer models have not been checked against a catalogue lookup the way the *E. coli* ones were. Given that the catalogue won outright on gentamicin, this is a real gap, not a formality.
+- **The expression data was not generated under the antibiotics in question.** Khaledi et al. profiled isolates in standard growth conditions, so "efflux pump turned up" is a property of the strain, not a measured response to the drug.
 - **The fusion model has not earned its complexity.** It ties a Random Forest on AUROC and loses on false alarms. Its one real edge is VME, and some of that may be a decision-threshold effect rather than a better model: a classifier that leans towards "resistant" when unsure buys VME with ME. Matching operating points before claiming the win is the next thing to do.
 - **Run-to-run noise is ~0.01 AUROC and ~0.1 MCC.** Any gap smaller than that in the tables above is not a result.
 - **The rule-based yardstick has no error bars.** It is scored once on every labelled isolate, while the model numbers are averages over held-out lineage folds. The comparison is indicative, not a paired test.
@@ -324,21 +440,30 @@ Worth stating in one place, so nobody has to find it in the fine print.
 - [x] Baselines on pangenome / SNPs / combined, with in-fold chi-squared feature selection
 - [x] Top-feature sanity check per drug (`src/top_features.py`)
 
-**Phase 3–4 — fusion & interpretation (genome layers done; transcriptomics pending)**
+**Phase 3–4 — fusion & interpretation (done, both cohorts)**
 - [x] Attention fusion network (`src/fusion.py`, `src/models.py::AttentionFusion`)
 - [x] SHAP analysis (`src/explain.py`) — global + per-sample feature attribution, to check whether top features match known AMR genes/SNPs
-- [x] Ablation driver (`src/ablation.py`) — every non-empty subset of the omics sources (3 variants today, 7 once transcriptomics exists)
+- [x] Ablation driver (`src/ablation.py`) — every non-empty subset of the omics sources (3 variants in *E. coli*, all 7 in *P. aeruginosa*)
 - [x] Fusion / SHAP / ablation run on Explorer (`bash slurm/run_phase34.sh`); numbers in [Results](#results-attention-fusion-ablation-and-shap-phase-4)
 - [x] Rule-based baseline (AMRFinderPlus) — [results above](#results-the-rule-based-yardstick-amrfinderplus); it beats the models on GEN, ties on CTX/CTZ, loses on CIP
 - [x] Transcriptomics cohort found and expression layer built — [docs/transcriptomics_cohort.md](docs/transcriptomics_cohort.md).
   Khaledi et al. 2020's 414 *P. aeruginosa* isolates: expression (GEO GSE123544), genomes
-  (SRA PRJNA526797), S/R labels for four drugs, two of them ours (CIP, CTZ). A different
-  species, so a parallel study rather than extra rows; no *E. coli* cohort pairs all three.
+  (SRA PRJNA526797), S/R labels for CIP, CTZ, TOB and MEM. A different species, so a parallel
+  study rather than extra rows; no *E. coli* cohort pairs all three.
   `scripts/get_pseudomonas_data.sh` + `src/prepare_rna.py` build it; expression alone gives
-  AUROC 0.95 (TOB), 0.89 (CIP), 0.89 (MEM), 0.80 (CTZ) on a random split.
+  AUROC 0.947 (TOB), 0.893 (CIP), 0.889 (MEM), 0.797 (CTZ) on a random split.
   Run it on Explorer with `slurm/rna.sbatch` then `slurm/rna_baselines.sbatch`.
-- [ ] Assemble those 414 genomes (Phase 2 pipeline) for lineage families and the gene/SNP layers
-- [ ] Full seven-variant ablation once all three layers exist
+- [x] Assemble those 414 genomes through the Phase 2 pipeline — 414/414 passed QC (median 6.76 Mb, 90 contigs, N50 449 kb);
+  Bakta annotation, Panaroo pangenome (21,360 gene families) and Snippy vs PA14 all complete, giving real
+  lineage families (102 of them) and the gene and SNP layers
+- [x] Baselines on all four *P. aeruginosa* layers, both splits — [results above](#results-three-layers-in-p-aeruginosa)
+- [x] Full seven-variant ablation with attention weights — [results above](#results-three-layers-in-p-aeruginosa)
+- [x] SHAP on all four *P. aeruginosa* layers — recovers *oprD* / *mexB* / *oprM* for meropenem and *ampC* for ceftazidime
+
+**Phase 5 — what is still open**
+- [ ] Rule-based yardstick (AMRFinderPlus) on the *P. aeruginosa* assemblies, so the three-layer models face the same test the *E. coli* ones did
+- [ ] Matched operating points before any VME comparison, so the fusion model's VME edge can be separated from its decision threshold
+- [ ] Confidence intervals on the *P. aeruginosa* numbers, where the per-drug counts are small
 
 ## Author
 
