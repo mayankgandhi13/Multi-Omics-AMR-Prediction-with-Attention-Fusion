@@ -8,7 +8,7 @@
 set -eo pipefail
 source slurm/common.sh
 
-if [ -f "$SIF" ] && run python -c "import torch, sklearn, yaml, shap, openpyxl" 2>/dev/null; then
+if [ -f "$SIF" ] && run python -c "import torch, sklearn, yaml, shap, openpyxl, pytest" 2>/dev/null; then
     echo "Image $SIF is healthy, nothing to do."
 else
     echo "Building $SIF from container/amr.def ..."
