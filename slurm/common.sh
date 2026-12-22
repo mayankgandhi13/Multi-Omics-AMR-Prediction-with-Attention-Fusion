@@ -16,7 +16,12 @@ export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-1}"
 export MKL_NUM_THREADS="$OMP_NUM_THREADS"
 export OPENBLAS_NUM_THREADS="$OMP_NUM_THREADS"
 
-ANTIBIOTICS=(CIP CTX CTZ GEN)
+# Different bug, different drugs: P. aeruginosa is not tested against
+# cefotaxime or gentamicin, but is against tobramycin and meropenem.
+case "$COHORT" in
+    khaledi) ANTIBIOTICS=(CIP CTZ TOB MEM) ;;
+    *)       ANTIBIOTICS=(CIP CTX CTZ GEN) ;;
+esac
 SPLITS=(random lineage)
 
 # Array jobs have 8 tasks: one per antibiotic x split.
