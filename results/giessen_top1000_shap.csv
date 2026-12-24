@@ -1,4 +1,4 @@
-antibiotic,rank,mean_abs_shap,shap_when_present,pushes,in_R,in_S,feature
+antibiotic,rank,mean_abs_shap,effect,pushes,mean_R,mean_S,feature
 CIP,1,0.0119,-0.0094,susceptible,0.56,0.95,X2015702
 CIP,2,0.011,-0.008,susceptible,0.61,0.94,X4223638
 CIP,3,0.0109,-0.008,susceptible,0.62,0.97,X4469454.2

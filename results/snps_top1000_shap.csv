@@ -1,4 +1,4 @@
-antibiotic,rank,mean_abs_shap,shap_when_present,pushes,in_R,in_S,feature
+antibiotic,rank,mean_abs_shap,effect,pushes,mean_R,mean_S,feature
 CIP,1,0.0628,0.1418,resistant,0.92,0.01,2339162:gyrA:p.Asp87Asn
 CIP,2,0.0608,0.1096,resistant,0.96,0.08,2339173:gyrA:p.Ser83Leu
 CIP,3,0.0581,0.132,resistant,0.89,0.0,3165735:parC:p.Ser80Ile

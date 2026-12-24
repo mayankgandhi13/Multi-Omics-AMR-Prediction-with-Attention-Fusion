@@ -1,4 +1,4 @@
-antibiotic,rank,mean_abs_shap,shap_when_present,pushes,in_R,in_S,feature
+antibiotic,rank,mean_abs_shap,effect,pushes,mean_R,mean_S,feature
 CIP,1,0.0082,0.0114,resistant,0.83,0.23,pemI
 CIP,2,0.0082,0.0113,resistant,0.83,0.23,pemK
 CIP,3,0.0079,0.0109,resistant,0.83,0.23,group_11627
