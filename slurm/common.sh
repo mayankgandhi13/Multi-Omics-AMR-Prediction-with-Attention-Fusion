@@ -16,7 +16,12 @@ export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-1}"
 export MKL_NUM_THREADS="$OMP_NUM_THREADS"
 export OPENBLAS_NUM_THREADS="$OMP_NUM_THREADS"
 
-ANTIBIOTICS=(CIP CTX CTZ GEN)
+# Different bug, different drugs: P. aeruginosa is not tested against
+# cefotaxime or gentamicin, but is against tobramycin and meropenem.
+case "$COHORT" in
+    khaledi) ANTIBIOTICS=(CIP CTZ TOB MEM) ;;
+    *)       ANTIBIOTICS=(CIP CTX CTZ GEN) ;;
+esac
 SPLITS=(random lineage)
 
 # Array jobs have 8 tasks: one per antibiotic x split.
@@ -53,5 +58,31 @@ tool() {
     local image="$1"; shift
     apptainer exec --cleanenv --bind /scratch "$IMAGES/$image.sif" "$@"
 }
+# --- Cohorts ------------------------------------------------------------------
+# Phase 2 works on the Moradigaravand E. coli isolates; Phase 3 adds Khaledi's
+# P. aeruginosa ones, which go through exactly the same assembly pipeline.
+# Pick one with COHORT=khaledi before a job:  COHORT=khaledi bash slurm/run_assembly.sh
+export COHORT="${COHORT:-moradigaravand}"
+export COHORT_DIR="$AMR_DATA_DIR/$COHORT"
+# Expected genome size, handed to Shovill so it can skip its own estimate:
+# E. coli is about 5 Mb, P. aeruginosa about 6.3 Mb.
+# Each cohort's organism and the reference genome its SNPs are called against:
+#   E. coli      -> K-12 MG1655 (NC_000913.3), as in Phase 1
+#   P. aeruginosa -> PA14 (NC_008463.1), the strain Khaledi et al. mapped to
+case "$COHORT" in
+    khaledi)
+        export GSIZE="${GSIZE:-6.3M}" GENUS=Pseudomonas SPECIES=aeruginosa
+        export REF_NAME=PA14 REF_ACCESSION=NC_008463.1 ;;
+    *)
+        export GSIZE="${GSIZE:-5M}" GENUS=Escherichia SPECIES=coli
+        export REF_NAME=MG1655 REF_ACCESSION=NC_000913.3 ;;
+esac
+export REF_FILE="$COHORT_DIR/reference/$REF_NAME.gbk"
+
 # Bakta's reference database (tens of GB), downloaded once by bakta_db.sbatch.
 export BAKTA_DB="/scratch/$USER/amr/bakta_db/db"
+
+# --- Phase 4 (rule-based baseline) -------------------------------------------
+# AMRFinderPlus's own reference database, fetched once by slurm/amrfinder.sbatch.
+# It ships separately from the tool, like a dictionary sold apart from the pen.
+export AMRFINDER_DB="/scratch/$USER/amr/amrfinder_db"

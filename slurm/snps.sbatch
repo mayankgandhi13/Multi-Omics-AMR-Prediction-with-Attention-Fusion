@@ -15,18 +15,18 @@ set -eo pipefail
 source slurm/common.sh
 
 line=$(( ${OFFSET:-0} + SLURM_ARRAY_TASK_ID + 1 ))
-RUN=$(sed -n "${line}p" "$MORAD_DIR/passed.txt")
-OUT="$MORAD_DIR/snps/$RUN.tab"
+RUN=$(sed -n "${line}p" "$COHORT_DIR/passed.txt")
+OUT="$COHORT_DIR/snps/$RUN.tab"
 echo "Isolate $line: $RUN on $(hostname)"
 if [ -s "$OUT" ]; then echo "Already called, skipping."; exit 0; fi
 
-READS="$MORAD_DIR/reads/$RUN"
+READS="$COHORT_DIR/reads/$RUN"
 R1=$(ls "$READS"/*_1.fastq.gz | head -1); R2=$(ls "$READS"/*_2.fastq.gz | head -1)
 WORK="/tmp/$USER-snippy-$RUN"
 trap 'rm -rf "$WORK"' EXIT
 rm -rf "$WORK"
 
-tool snippy snippy --R1 "$R1" --R2 "$R2" --ref "$MORAD_DIR/reference/MG1655.gbk" \
+tool snippy snippy --R1 "$R1" --R2 "$R2" --ref "$REF_FILE" \
     --outdir "$WORK" --prefix "$RUN" --cpus "$SLURM_CPUS_PER_TASK" --ram 14 --tmpdir /tmp
 
 mkdir -p "$(dirname "$OUT")"

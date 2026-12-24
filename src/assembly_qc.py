@@ -11,6 +11,7 @@ or contaminated assembly would only feed junk genes into the pangenome.
 Writes moradigaravand/assembly_qc.csv (every isolate, with its measurements)
 and moradigaravand/passed.txt (run accessions that passed, one per line).
 """
+import argparse
 import json
 
 import numpy as np
@@ -44,10 +45,19 @@ def n50(lengths):
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--cohort", default="moradigaravand",
+                    help="which cohort's assemblies to measure (see 'cohorts' in config.yaml)")
+    args = ap.parse_args()
+
     cfg = load_config()
-    qc = cfg["assembly_qc"]
-    morad = cfg["data_dir"] / "moradigaravand"
-    runs = (morad / "runs.txt").read_text().split()
+    # A cohort may override the size limits: what counts as a whole genome
+    # depends on the species. Anything it doesn't mention keeps the default.
+    qc = {**cfg["assembly_qc"], **cfg.get("cohorts", {}).get(args.cohort, {}).get("assembly_qc", {})}
+    morad = cfg["data_dir"] / args.cohort
+    # runs.txt is either one accession per line or "name<TAB>accession"; the
+    # assemblies are named after the first column either way.
+    runs = [line.split("\t")[0] for line in (morad / "runs.txt").read_text().splitlines() if line.strip()]
 
     rows = []
     for run in runs:

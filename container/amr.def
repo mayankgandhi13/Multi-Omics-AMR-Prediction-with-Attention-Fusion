@@ -13,7 +13,7 @@ Bootstrap: docker
 From: pytorch/pytorch:2.7.1-cuda12.6-cudnn9-runtime
 
 %post
-    pip install --no-cache-dir pandas scipy scikit-learn matplotlib pyyaml
+    pip install --no-cache-dir pandas scipy scikit-learn matplotlib pyyaml shap openpyxl pytest
 
 %test
-    python -c "import torch, sklearn, pandas, scipy, yaml; print('torch', torch.__version__, '| GPU archs', torch.cuda.get_arch_list())"
+    python -c "import torch, sklearn, pandas, scipy, yaml, shap, openpyxl, pytest; print('torch', torch.__version__, '| GPU archs', torch.cuda.get_arch_list())"

@@ -3,17 +3,21 @@ The ablation study: does each omics layer pull its weight?
 
     python -m src.ablation --antibiotic CIP --split lineage
     python -m src.ablation --antibiotic GEN --split lineage --sources genes snps
+    python -m src.ablation --antibiotic MEM --cohort khaledi        # all three layers
 
 Trains the attention-fusion model on every non-empty combination of the chosen
-data sources and scores them on the same folds, so the rows line up. With the
-two sources available today (pangenome genes, SNPs vs K-12) that is three
-variants; add a transcriptomics source and it becomes the full seven the README
-promises (2^n - 1 subsets of n sources), with no code change here.
+data sources and scores them on the same folds, so the rows line up: 2^n - 1
+variants for n sources.
+
+The E. coli cohort has two layers, so three variants:
 
   genes            pangenome only
   snps             SNPs only
   genes+snps       both, fused by attention
-  (+ rna ...)      slots in automatically once a "rna" dataset exists
+
+The P. aeruginosa cohort (--cohort khaledi) adds expression, so seven:
+
+  genes / snps / rna / genes+snps / genes+rna / snps+rna / genes+snps+rna
 
 A single-source variant is the same network with one branch: the attention
 layer has nothing to weigh (weight = 1.0), so it reduces to a plain MLP on that
@@ -26,8 +30,8 @@ Writes, under results/ablation/:
   <antibiotic>_<split>_<combo>_{metrics,predictions}.csv   per variant
   <antibiotic>_<split>_ablation.csv                        all variants, side by side
 
-Needs the pangenome/snps datasets (built by src.prepare_pangenome /
-src.prepare_snps on Explorer). Smoke-test the code path without them with
+Needs that cohort's datasets (built by src.prepare_pangenome / src.prepare_snps
+/ src.prepare_rna on Explorer). Smoke-test the code path without them with
 --epochs 2 on tiny inputs; see tests/test_ablation.py.
 """
 import argparse
@@ -36,7 +40,7 @@ import itertools
 import numpy as np
 import pandas as pd
 import torch
-from sklearn.feature_selection import SelectKBest, chi2
+from sklearn.feature_selection import SelectKBest, chi2, f_classif
 
 from .data import get_labels, load_config, load_processed
 from .metrics import score
@@ -44,25 +48,40 @@ from .models import AttentionFusion
 from .splits import make_folds
 from .train_cnn import pick_device, predict, train_one_fold
 
-# Each source: which cached dataset it comes from, and how to turn its matrix
-# into the model's input. "rna" is left commented as the template for the
-# transcriptomics branch (needs a cached "rna" dataset keyed the same way; add
-# it to src.data.DATASETS first).
-SOURCES = {
-    "genes": ("pangenome", lambda X: X.astype(np.int8)),            # already 0/1
-    "snps": ("snps", lambda X: (X != 0).astype(np.int8)),           # "differs from K-12 here?"
-    # "rna": ("rna", lambda X: X.astype(np.float32)),               # normalised expression
+# Which cached dataset each layer comes from, per cohort. The E. coli cohort
+# has no expression, so it simply offers fewer layers.
+COHORT_SOURCES = {
+    "moradigaravand": {"genes": "pangenome", "snps": "snps"},
+    "khaledi": {"genes": "khaledi_genes", "snps": "khaledi_snps", "rna": "rna"},
 }
 
+# How to turn each layer's stored matrix into the model's input.
+PREP = {
+    "genes": lambda X: X.astype(np.int8),             # already 0/1
+    "snps": lambda X: (X != 0).astype(np.int8),       # "differs from the reference here?"
+    "rna": lambda X: X.astype(np.float32),            # log2 CPM
+}
 
-def load_sources(cfg, names):
+# Shortlisting asks a different question of a yes/no column than of a quantity:
+# chi-squared for "is this gene present more often in resistant isolates?",
+# ANOVA for "is this gene's level different between the two groups?".
+PICKER = {"rna": f_classif}
+
+# Layers measured in real units have to be put on the gene table's footing
+# before they meet it, or a loudly expressed housekeeping gene outweighs a
+# whole branch of 0/1 columns for no better reason than its size.
+NEEDS_SCALING = {"rna"}
+
+
+def load_sources(cfg, names, cohort):
     """Load each source's input table and assert every source lists the same isolates."""
-    loaded = {name: load_processed(cfg, SOURCES[name][0]) for name in names}
+    datasets = COHORT_SOURCES[cohort]
+    loaded = {name: load_processed(cfg, datasets[name]) for name in names}
     ref_isolates = loaded[names[0]]["isolates"]
     for name, d in loaded.items():
         assert np.array_equal(d["isolates"], ref_isolates), \
             f"source {name!r} lists different isolates than {names[0]!r}; they must align row for row"
-    return {name: SOURCES[name][1](loaded[name]["X"]) for name in names}, loaded[names[0]]
+    return {name: PREP[name](loaded[name]["X"]) for name in names}, loaded[names[0]]
 
 
 def subsets(names):
@@ -77,9 +96,20 @@ def run_variant(combo, tables, y, lineage, isolates, folds, hp, device, seed, an
     for fold, (train, test) in enumerate(folds):
         # Shortlist each source on its own (training isolates only) so neither
         # can crowd the other out, exactly as src.fusion does.
-        kept = [SelectKBest(chi2, k=min(hp["top"], t.shape[1])).fit(t[train], y[train]).get_support(indices=True)
-                for t in tables]
-        X = np.hstack([t[:, k] for t, k in zip(tables, kept)]).astype(np.float32)
+        kept = [SelectKBest(PICKER.get(s, chi2), k=min(hp["top"], t.shape[1]))
+                .fit(t[train], y[train]).get_support(indices=True)
+                for s, t in zip(combo, tables)]
+        blocks = []
+        for s, t, k in zip(combo, tables, kept):
+            block = t[:, k].astype(np.float32)
+            if s in NEEDS_SCALING:
+                # Centre and scale on the training isolates only: the test
+                # isolates must not get a say in their own exam, not even
+                # through a column mean.
+                mean, std = block[train].mean(axis=0), block[train].std(axis=0)
+                block = (block - mean) / np.where(std > 0, std, 1.0)
+            blocks.append(block)
+        X = np.hstack(blocks).astype(np.float32)
         sizes = [len(k) for k in kept]
 
         make_model = lambda: AttentionFusion(sizes, hp["hidden"], hp["embed_dim"], hp["dropout"])
@@ -106,23 +136,32 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--antibiotic", required=True)
     ap.add_argument("--split", choices=["random", "lineage"], default="lineage")
-    ap.add_argument("--sources", nargs="+", choices=list(SOURCES), default=list(SOURCES),
-                    help="which data sources to ablate over (default: all available)")
+    ap.add_argument("--cohort", default="moradigaravand", choices=sorted(COHORT_SOURCES))
+    ap.add_argument("--sources", nargs="+",
+                    help="which layers to ablate over (default: everything the cohort has)")
     ap.add_argument("--epochs", type=int, help="override config.yaml (handy for a quick smoke test)")
     args = ap.parse_args()
+
+    available = list(COHORT_SOURCES[args.cohort])
+    args.sources = args.sources or available
+    unknown = [s for s in args.sources if s not in available]
+    if unknown:
+        ap.error(f"cohort {args.cohort!r} has no layer {unknown[0]!r}; it has: {', '.join(available)}")
 
     cfg = load_config()
     hp = {**cfg["fusion"], **({"epochs": args.epochs} if args.epochs else {})}
     torch.manual_seed(cfg["seed"])
     device = pick_device()
-    print(f"Training on {device}; sources: {', '.join(args.sources)}")
+    print(f"Training on {device}; cohort {args.cohort}; layers: {', '.join(args.sources)}")
 
     # Load every source and line them up on the same isolates, labels and families.
-    loaded, ref = load_sources(cfg, args.sources)
+    loaded, ref = load_sources(cfg, args.sources, args.cohort)
     y, tested = get_labels(ref, args.antibiotic)
     y, isolates, lineage = y[tested].astype(np.float32), ref["isolates"][tested], ref["lineage"][tested]
     folds = make_folds(y.astype(int), lineage, args.split, cfg["n_folds"], cfg["seed"])
 
+    # The E. coli results got the plain names first, so a second cohort labels its own.
+    prefix = "" if args.cohort == "moradigaravand" else f"{args.cohort}_"
     out = cfg["results_dir"] / "ablation"
     out.mkdir(parents=True, exist_ok=True)
     all_metrics, all_predictions = [], []
@@ -132,7 +171,7 @@ def main():
                                             hp, device, cfg["seed"], args.antibiotic, args.split)
         all_metrics += metrics
         all_predictions += predictions
-        tag = f"{args.antibiotic}_{args.split}_{'+'.join(combo)}"
+        tag = f"{prefix}{args.antibiotic}_{args.split}_{'+'.join(combo)}"
         pd.DataFrame(metrics).to_csv(out / f"{tag}_metrics.csv", index=False)
         pd.concat(predictions).to_csv(out / f"{tag}_predictions.csv", index=False)
 
@@ -140,7 +179,7 @@ def main():
     summary = (pd.DataFrame(all_metrics)
                .groupby("encoding")[["auroc", "auprc", "mcc", "f1", "vme", "me"]]
                .agg(["mean", "std"]))
-    combined = out / f"{args.antibiotic}_{args.split}_ablation.csv"
+    combined = out / f"{prefix}{args.antibiotic}_{args.split}_ablation.csv"
     pd.DataFrame(all_metrics).to_csv(combined, index=False)
     print("\n" + summary.to_string())
     print(f"\nSaved per-fold metrics and {combined}")

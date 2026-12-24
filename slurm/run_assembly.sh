@@ -1,8 +1,9 @@
 #!/bin/bash
 # Phase 2, step 1: assemble every Moradigaravand isolate with one command.
 #
-#   bash slurm/run_assembly.sh        # all 1,936 isolates
-#   bash slurm/run_assembly.sh 3      # just the first 3 (a quick test)
+#   bash slurm/run_assembly.sh                   # all 1,936 E. coli isolates
+#   bash slurm/run_assembly.sh 3                 # just the first 3 (a quick test)
+#   COHORT=khaledi bash slurm/run_assembly.sh    # the 414 P. aeruginosa ones instead
 #
 # Pulls the tool images, then fans out one array task per isolate. At most
 # MAX_PARALLEL run at once so we share the cluster politely.
@@ -12,8 +13,12 @@ source slurm/common.sh
 mkdir -p logs/assemble
 MAX_PARALLEL=40
 
-bash scripts/get_metadata.sh "$MORAD_DIR"
-total=$(wc -l < "$MORAD_DIR/runs.txt")
+if [ "$COHORT" = "khaledi" ]; then
+    bash scripts/get_khaledi_runs.sh "$COHORT_DIR"
+else
+    bash scripts/get_metadata.sh "$COHORT_DIR"
+fi
+total=$(wc -l < "$COHORT_DIR/runs.txt")
 n=${1:-$total}
 
 images=$(sbatch --parsable slurm/bio_images.sbatch)

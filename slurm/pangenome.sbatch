@@ -16,7 +16,7 @@
 set -eo pipefail
 source slurm/common.sh
 
-OUT="$MORAD_DIR/pangenome${N:+_test$N}"
+OUT="$COHORT_DIR/pangenome${N:+_test$N}"
 WORK="/tmp/$USER-panaroo-$SLURM_JOB_ID"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK"
@@ -25,9 +25,9 @@ mkdir -p "$WORK"
 # (Build the full list first, then trim: piping straight into `head` would end the
 # loop early with SIGPIPE, which strict mode treats as a failure.)
 while read -r run; do
-    gff="$MORAD_DIR/annotations/$run/$run.gff3"
+    gff="$COHORT_DIR/annotations/$run/$run.gff3"
     if [ -s "$gff" ]; then echo "$gff"; fi
-done < "$MORAD_DIR/passed.txt" > "$WORK/all_inputs.txt"
+done < "$COHORT_DIR/passed.txt" > "$WORK/all_inputs.txt"
 head -n "${N:-1000000}" "$WORK/all_inputs.txt" > "$WORK/inputs.txt"
 echo "Building pangenome from $(wc -l < "$WORK/inputs.txt") genomes"
 

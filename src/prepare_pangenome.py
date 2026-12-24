@@ -1,7 +1,8 @@
 """
 Phase 2: Panaroo's gene table + phenotypes -> a model-ready dataset.
 
-    python -m src.prepare_pangenome
+    python -m src.prepare_pangenome                      # E. coli (Moradigaravand)
+    python -m src.prepare_pangenome --cohort khaledi     # P. aeruginosa (Khaledi)
 
 Panaroo hands us a giant checklist: ~20,000 gene families x ~1,900 isolates,
 1 if the isolate carries the gene, 0 if not. Most of it is useless for
@@ -17,23 +18,30 @@ on the same plasmid bus). So we:
 The result is saved in the same format as Phase 1's dataset, so
 `python -m src.baselines --dataset pangenome` just works.
 """
+import argparse
+
 import numpy as np
 import pandas as pd
 
-from .data import DATASETS, load_config
+from .data import COHORTS, DATASETS, load_config, load_phenotypes
 from .splits import lineage_groups
-
-LABEL = {"R": 1.0, "S": 0.0}   # "I" (intermediate) and blanks become NaN: not used
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--cohort", default="moradigaravand", choices=sorted(COHORTS))
+    args = ap.parse_args()
+
     cfg = load_config()
     pg = cfg["pangenome"]
-    morad = cfg["data_dir"] / "moradigaravand"
+    cohort = args.cohort
+    home = cfg["data_dir"] / cohort
+    key = "pangenome" if cohort == "moradigaravand" else f"{cohort}_genes"
+    print(f"Cohort: {cohort} ({COHORTS[cohort]['organism']})")
 
     print("Reading Panaroo gene table...")
-    table = pd.read_csv(morad / "pangenome" / "gene_presence_absence.Rtab", sep="\t", index_col=0)
-    meta = pd.read_csv(morad / "metadata.csv", encoding="utf-8-sig").set_index("Lane.accession")
+    table = pd.read_csv(home / "pangenome" / "gene_presence_absence.Rtab", sep="\t", index_col=0)
+    meta = load_phenotypes(cfg, cohort)
 
     # A few rows of the paper's table point two isolates at the same ENA sample:
     # one genome, two (sometimes contradictory) phenotypes. We can't tell which
@@ -49,8 +57,9 @@ def main():
     print(f"  {genes.shape[0]} isolates x {genes.shape[1]:,} gene families")
 
     print("Attaching phenotypes...")
-    labels = meta.loc[genes.index, cfg["antibiotics"]].apply(lambda col: col.map(LABEL)).to_numpy(np.float32)
-    for ab, col in zip(cfg["antibiotics"], labels.T):
+    antibiotics = list(meta.columns)
+    labels = meta.loc[genes.index, antibiotics].to_numpy(np.float32)
+    for ab, col in zip(antibiotics, labels.T):
         print(f"  {ab}: {int(np.nansum(col))} resistant / {int((col == 0).sum())} susceptible / {int(np.isnan(col).sum())} not used")
 
     print("Keeping genes that vary between isolates...")
@@ -71,11 +80,13 @@ def main():
     sizes = np.bincount(lineage)[1:]
     print(f"  {len(sizes)} families; the biggest holds {sizes.max()} isolates ({sizes.max() / len(X):.0%})")
 
-    out = cfg["data_dir"] / DATASETS["pangenome"]
+    out = cfg["data_dir"] / DATASETS[key]
     out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out, X=X, labels=labels, lineage=lineage,
                         isolates=genes.index.to_numpy(str), features=np.array(groups),
-                        antibiotics=np.array(cfg["antibiotics"]))
+                        antibiotics=np.array(antibiotics),
+                        organism=np.array(COHORTS[cohort]["organism"]),
+                        lineage_known=np.array(True))
     print(f"Saved {out}")
 
 

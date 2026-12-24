@@ -15,6 +15,8 @@ declare -A IMAGE_TAGS=(
     [bakta]="quay.io/biocontainers/bakta:1.12.2--pyhdfd78af_0"
     [panaroo]="quay.io/biocontainers/panaroo:1.8.0--pyhdfd78af_1"
     [snippy]="quay.io/biocontainers/snippy:4.6.0--hdfd78af_6"
+    # Phase 4: the rule-based baseline, i.e. looking up known resistance genes.
+    [amrfinder]="quay.io/biocontainers/ncbi-amrfinderplus:4.2.7--hf69ffd2_0"
 )
 mkdir -p "$IMAGES"
 # Unpack on the node's local disk (fast); only the finished .sif lands on /scratch.
@@ -31,12 +33,13 @@ for name in "${!IMAGE_TAGS[@]}"; do
         echo "$name: pulled"
     fi
 done
-# Reference genome for SNP calling: E. coli K-12 MG1655, the same one Ren et al. used.
-REF="$MORAD_DIR/reference/MG1655.gbk"
+# Reference genome for SNP calling: K-12 MG1655 for the E. coli cohort, PA14
+# for the P. aeruginosa one (see REF_ACCESSION in common.sh).
+REF="$REF_FILE"
 if [ ! -s "$REF" ]; then
     mkdir -p "$(dirname "$REF")"
     curl -sS --fail --retry 5 -o "$REF.partial" \
-        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000913.3&rettype=gbwithparts&retmode=text"
+        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=$REF_ACCESSION&rettype=gbwithparts&retmode=text"
     mv "$REF.partial" "$REF"
 fi
 echo "Reference: $(head -1 "$REF" | cut -c1-60)"
