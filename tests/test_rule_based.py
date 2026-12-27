@@ -123,3 +123,38 @@ def test_prevalence_flags_a_gene_everyone_has(tmp_path):
     assert table.loc["blaPDC-3", "fraction"] == 1.0
     assert table.loc["blaPDC-3", "counted"] == "no"     # ignored, as it should be
     assert table.loc["aadB", "counted"] == "yes"
+
+
+# --- the judgement calls about point mutations -------------------------------
+
+NALC = ["iso1", "nalC_G71E", "AMR", "POINT", "BETA-LACTAM", "CARBAPENEM"]
+OPRD_MISSENSE = ["iso1", "oprD_V359L", "AMR", "POINT", "BETA-LACTAM", "CARBAPENEM"]
+OPRD_STOP = ["iso1", "oprD_W277Ter", "AMR", "POINT", "BETA-LACTAM", "CARBAPENEM"]
+OPRD_FRAMESHIFT = ["iso1", "oprD_G58AfsTer36", "AMR", "POINT_DISRUPT", "BETA-LACTAM",
+                   "CARBAPENEM"]
+
+
+def test_a_polymorphism_in_most_isolates_is_not_a_determinant():
+    # nalC_G71E sits in 94% of this cohort. Counting it calls nearly everyone
+    # carbapenem resistant, which is how it was caught.
+    assert labels_of(_table([NALC]), PA) == set()
+
+
+def test_a_shut_door_counts_but_a_slightly_different_door_does_not():
+    # oprD is the porin meropenem enters through. A stop codon or a frameshift
+    # shuts it; one swapped amino acid usually leaves it working.
+    assert labels_of(_table([OPRD_STOP]), PA) & DETERMINANTS["MEM"]
+    assert labels_of(_table([OPRD_FRAMESHIFT]), PA) & DETERMINANTS["MEM"]
+    assert not labels_of(_table([OPRD_MISSENSE]), PA) & DETERMINANTS["MEM"]
+
+
+def test_naive_mode_counts_everything_so_the_curation_can_be_priced():
+    for row in (NALC, OPRD_MISSENSE):
+        assert labels_of(_table([row]), PA, curated=False) & DETERMINANTS["MEM"]
+
+
+def test_curation_leaves_acquired_genes_alone():
+    # The judgement calls are about point mutations in the bug's own genes.
+    # A carbapenemase it picked up from somewhere else still convicts.
+    assert labels_of(_table([VIM]), PA) & DETERMINANTS["MEM"]
+    assert labels_of(_table([AADB]), PA) & DETERMINANTS["TOB"]

@@ -81,6 +81,31 @@ INTRINSIC = {
     "khaledi": ("BLAPDC", "BLAOXA-50", "FOSA", "CATB7", "APH(3')-IIB"),
 }
 
+# Two more judgement calls, both about point mutations and both specific to
+# P. aeruginosa. AMRFinderPlus reports what it finds; deciding what a finding
+# means is the microbiologist's job, and these are the calls a microbiologist
+# would make.
+#
+# BENIGN_POINTS: regulator substitutions so common in wild-type isolates that
+# they are read as natural polymorphisms rather than resistance mutations.
+# nalC_G71E turns up in 94% of this cohort, which is a gene that cannot tell
+# anyone apart, whatever the catalogue files it under.
+#
+# LOSS_OF_FUNCTION_ONLY: for these genes resistance comes from the protein
+# being *gone*, not from it being slightly different. oprD is a porin, the door
+# the carbapenem comes in through; a stop codon or a frameshift shuts the door,
+# while a single swapped amino acid usually leaves it working. Counting
+# oprD_V359L (39% of isolates, a known polymorphism) as carbapenem resistance
+# is the same error as counting an intrinsic gene.
+#
+# Both lists were chosen from biology and from the prevalence table, without
+# looking at a single phenotype label. `--naive` turns them off, so the cost of
+# each call is visible rather than asserted.
+BENIGN_POINTS = {"NALC_G71E", "NALC_S209R"}
+LOSS_OF_FUNCTION_ONLY = ("OPRD",)
+# How AMRFinderPlus spells "this protein is broken".
+BROKEN = ("TER", "FS")
+
 
 def read_hits(folder, isolates):
     """
@@ -108,7 +133,13 @@ def _text(row, column):
     return "" if value == "NA" else value
 
 
-def row_drug_words(row, intrinsic=INTRINSIC["moradigaravand"]):
+def _is_loss_of_function(symbol):
+    """Does this point-mutation name describe a truncated or frameshifted protein?"""
+    mutation = symbol.split("_", 1)[1] if "_" in symbol else symbol
+    return any(mark in mutation for mark in BROKEN)
+
+
+def row_drug_words(row, intrinsic=INTRINSIC["moradigaravand"], curated=True):
     """
     The drug words one hit stands for, or nothing if the hit proves nothing.
 
@@ -123,30 +154,35 @@ def row_drug_words(row, intrinsic=INTRINSIC["moradigaravand"]):
     symbol = _text(row, "element symbol") or _text(row, "gene symbol")
     if symbol.startswith(tuple(intrinsic)):
         return set()
+    if curated:
+        if symbol in BENIGN_POINTS:
+            return set()
+        if symbol.startswith(LOSS_OF_FUNCTION_ONLY) and not _is_loss_of_function(symbol):
+            return set()
     label = _text(row, "subclass") or cls
     return {word for word in label.split("/") if word}
 
 
-def labels_of(table, intrinsic=INTRINSIC["moradigaravand"]):
+def labels_of(table, intrinsic=INTRINSIC["moradigaravand"], curated=True):
     """Every drug word a report's usable hits mention."""
     if table.empty:
         return set()
     words = set()
     for _, row in table.iterrows():
-        words |= row_drug_words(row, intrinsic)
+        words |= row_drug_words(row, intrinsic, curated)
     return words
 
 
-def determinant_names(table, wanted, intrinsic=INTRINSIC["moradigaravand"]):
+def determinant_names(table, wanted, intrinsic=INTRINSIC["moradigaravand"], curated=True):
     """The gene / mutation names behind a 'resistant' call, for the audit trail."""
     if table.empty:
         return ""
     names = [str(row.get("element symbol") or row.get("gene symbol", "")).strip()
-             for _, row in table.iterrows() if row_drug_words(row, intrinsic) & wanted]
+             for _, row in table.iterrows() if row_drug_words(row, intrinsic, curated) & wanted]
     return ";".join(sorted(set(n for n in names if n)))
 
 
-def prevalence(hits, intrinsic):
+def prevalence(hits, intrinsic, curated=True):
     """
     How many isolates carry each determinant, counting the ones we ignore too.
 
@@ -163,7 +199,7 @@ def prevalence(hits, intrinsic):
             if not name:
                 continue
             counts[name] = counts.get(name, 0) + 1
-            if row_drug_words(row, intrinsic):
+            if row_drug_words(row, intrinsic, curated):
                 kept[name] = kept.get(name, 0) + 1
     rows = [{"determinant": n, "n_isolates": c, "fraction": round(c / max(len(hits), 1), 3),
              "counted": "yes" if kept.get(n) else "no"} for n, c in counts.items()]
@@ -176,6 +212,9 @@ def main():
                     help="which study's assemblies and drugs to score")
     ap.add_argument("--dataset", help="whose isolates and labels to score against "
                                       "(default: the cohort's gene table)")
+    ap.add_argument("--naive", action="store_true",
+                    help="count every determinant AMRFinderPlus reports, benign polymorphisms "
+                         "and intact porins included; shows what the curation is worth")
     args = ap.parse_args()
     if args.dataset is None:
         args.dataset = "pangenome" if args.cohort == "moradigaravand" else "khaledi_genes"
@@ -183,6 +222,7 @@ def main():
     cfg = load_config()
     data = load_processed(cfg, args.dataset)
     intrinsic = INTRINSIC[args.cohort]
+    curated = not args.naive
     folder = cfg["data_dir"] / args.cohort / "amrfinder"
     if not folder.exists():
         raise FileNotFoundError(f"{folder} not found. Run "
@@ -197,9 +237,11 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     # One cohort keeps the plain filenames it already has; the other is prefixed.
     prefix = "" if args.cohort == "moradigaravand" else f"{args.cohort}_"
-    found = {iso: labels_of(t, intrinsic) for iso, t in hits.items()}
+    if args.naive:
+        prefix += "naive_"
+    found = {iso: labels_of(t, intrinsic, curated) for iso, t in hits.items()}
 
-    table = prevalence(hits, intrinsic)
+    table = prevalence(hits, intrinsic, curated)
     table.to_csv(out / f"{prefix}prevalence.csv", index=False)
     print("\nMost common determinants (anything near 1.00 predicts nothing):")
     print(table.head(12).to_string(index=False), "\n", flush=True)
@@ -218,7 +260,8 @@ def main():
                    "n_called_R": int(pred.sum())}
         pd.DataFrame([metrics]).to_csv(out / f"{prefix}{ab}_metrics.csv", index=False)
         pd.DataFrame({**tags, "isolate": isolates, "y_true": y_true, "prob": pred.astype(float),
-                      "determinants": [determinant_names(hits[iso], wanted, intrinsic) for iso in isolates]}
+                      "determinants": [determinant_names(hits[iso], wanted, intrinsic, curated)
+                                       for iso in isolates]}
                      ).to_csv(out / f"{prefix}{ab}_predictions.csv", index=False)
         print(f"{ab}: {len(y_true)} isolates, called R {pred.sum()} / truly R {y_true.sum()} | "
               f"MCC {metrics['mcc']:.3f}  VME {metrics['vme']:.3f}  ME {metrics['me']:.3f}", flush=True)
