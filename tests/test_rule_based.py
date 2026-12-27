@@ -8,7 +8,8 @@ The rows below are real AMRFinderPlus output shapes from this cohort.
 """
 import pandas as pd
 
-from src.rule_based import DETERMINANTS, determinant_names, labels_of, read_hits
+from src.rule_based import (DETERMINANTS, INTRINSIC, determinant_names, labels_of,
+                            prevalence, read_hits)
 
 COLUMNS = ["Name", "Element symbol", "Type", "Subtype", "Class", "Subclass"]
 
@@ -70,3 +71,55 @@ def test_determinant_names_lists_only_the_guilty_genes(tmp_path):
     hits, _ = read_hits(tmp_path, ["iso1"])
     assert determinant_names(hits["iso1"], DETERMINANTS["GEN"]) == "aac(3)-IId"
     assert determinant_names(hits["iso1"], DETERMINANTS["CTX"]) == "blaCTX-M-15"
+
+
+# --- the second cohort -------------------------------------------------------
+# P. aeruginosa is born with far more resistance genes than E. coli, so the rule
+# needs its own list of what to ignore. Counting those would call the whole
+# cohort resistant, which is the failure these tests are here to catch.
+
+PDC = ["iso1", "blaPDC-3", "AMR", "AMR", "BETA-LACTAM", "CEPHALOSPORIN"]
+OXA50 = ["iso1", "blaOXA-50", "AMR", "AMR", "BETA-LACTAM", "BETA-LACTAM"]
+APH3IIB = ["iso1", "aph(3')-IIb", "AMR", "AMR", "AMINOGLYCOSIDE", "KANAMYCIN"]
+AADB = ["iso1", "aadB", "AMR", "AMR", "AMINOGLYCOSIDE",
+        "GENTAMICIN/KANAMYCIN/TOBRAMYCIN"]
+VIM = ["iso1", "blaVIM-2", "AMR", "AMR", "BETA-LACTAM", "CARBAPENEM"]
+
+PA = INTRINSIC["khaledi"]
+
+
+def test_pseudomonas_birthright_genes_are_not_evidence():
+    # Every P. aeruginosa carries these. A rule that counts blaPDC calls all 414
+    # isolates ceftazidime-resistant and scores worse than a coin.
+    assert labels_of(_table([PDC, OXA50, APH3IIB]), PA) == set()
+
+
+def test_an_acquired_enzyme_still_counts_in_pseudomonas():
+    # aadB is picked up, not inherited, and it does hit tobramycin.
+    assert labels_of(_table([AADB]), PA) & DETERMINANTS["TOB"]
+
+
+def test_a_carbapenemase_convicts_for_meropenem():
+    assert labels_of(_table([VIM]), PA) & DETERMINANTS["MEM"]
+
+
+def test_kanamycin_only_genes_do_not_convict_for_tobramycin():
+    # The same trap as strA/gentamicin in E. coli: right class, wrong drug.
+    assert not labels_of(_table([APH3IIB]), PA) & DETERMINANTS["TOB"]
+
+
+def test_the_ecoli_list_would_miss_the_pseudomonas_ones():
+    # Guard against someone quietly reusing one cohort's list for the other.
+    assert labels_of(_table([PDC]), INTRINSIC["moradigaravand"]) != set()
+    assert labels_of(_table([PDC]), PA) == set()
+
+
+def test_prevalence_flags_a_gene_everyone_has(tmp_path):
+    for i in range(4):
+        _table([PDC, AADB] if i == 0 else [PDC]).to_csv(
+            tmp_path / f"iso{i}.tsv", sep="\t", index=False)
+    hits, _ = read_hits(tmp_path, [f"iso{i}" for i in range(4)])
+    table = prevalence(hits, PA).set_index("determinant")
+    assert table.loc["blaPDC-3", "fraction"] == 1.0
+    assert table.loc["blaPDC-3", "counted"] == "no"     # ignored, as it should be
+    assert table.loc["aadB", "counted"] == "yes"

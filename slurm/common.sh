@@ -72,10 +72,14 @@ export COHORT_DIR="$AMR_DATA_DIR/$COHORT"
 case "$COHORT" in
     khaledi)
         export GSIZE="${GSIZE:-6.3M}" GENUS=Pseudomonas SPECIES=aeruginosa
-        export REF_NAME=PA14 REF_ACCESSION=NC_008463.1 ;;
+        export REF_NAME=PA14 REF_ACCESSION=NC_008463.1
+        # AMRFinderPlus spells its organisms its own way, and the name is what
+        # switches on the point-mutation catalogue (gyrA, parC, oprD and friends).
+        export AMRFINDER_ORGANISM=Pseudomonas_aeruginosa ;;
     *)
         export GSIZE="${GSIZE:-5M}" GENUS=Escherichia SPECIES=coli
-        export REF_NAME=MG1655 REF_ACCESSION=NC_000913.3 ;;
+        export REF_NAME=MG1655 REF_ACCESSION=NC_000913.3
+        export AMRFINDER_ORGANISM=Escherichia ;;
 esac
 export REF_FILE="$COHORT_DIR/reference/$REF_NAME.gbk"
 
