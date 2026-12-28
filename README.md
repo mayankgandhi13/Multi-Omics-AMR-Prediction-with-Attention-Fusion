@@ -2,7 +2,7 @@
 
 **Lineage-aware ML, attention fusion and a rule-based catalogue yardstick for predicting antibiotic resistance from bacterial genomes.**
 
-> **Status: complete.** Both cohorts are built, scored, explained with SHAP, and measured against a rule-based catalogue lookup. *E. coli* (~1,900 isolates) has two genomic layers; *P. aeruginosa* (414 isolates) has all three and the full seven-variant ablation. Every number below is measured. Two claims this README once made have since been checked and withdrawn; both withdrawals are kept in place rather than edited out, because they are the result. See the [Scoreboard](#scoreboard) and the [Roadmap](#roadmap).
+> **Status: complete.** Both cohorts are built, scored, explained with SHAP, and measured against a rule-based catalogue lookup. *E. coli* (~1,900 isolates) has two genomic layers; *P. aeruginosa* (414 isolates) has all three and the full seven-variant ablation. Every number below is measured. Three claims this README once made were later checked properly: two did not survive and one did, in a different place than expected. The withdrawals are kept in view rather than edited out, because they are the result. See the [Scoreboard](#scoreboard), [What changed when it was checked](#what-changed-when-it-was-checked) and the [Roadmap](#roadmap).
 
 Can you read antibiotic resistance straight off a bacterium's DNA? This project builds the models that try, and then checks them against the thing they are supposed to replace: a lookup in the known-resistance-gene catalogue. Two genomic layers (SNPs and pangenome gene content) are fused with a per-prediction attention layer, and a second cohort in a second species adds the third layer, gene expression, for the full three-way fusion.
 
@@ -34,6 +34,20 @@ Best model against the catalogue, every drug in both cohorts, MCC on the lineage
 **Two wins, two ties, four losses.** The two wins are the two drugs where resistance is not a single acquired gene: ciprofloxacin needs target mutations to *stack up*, and tobramycin in *P. aeruginosa* often runs through efflux upregulation that leaves no catalogue-visible gene (the rule misses 53% of resistant isolates there). Everywhere resistance is one gene you either have or don't, the lookup is as good or better, and it takes minutes rather than GPU-hours.
 
 That is the project's actual answer to its own research question, and it is worth more than a win would have been: it says *where* to spend the complexity, not that complexity always pays.
+
+**A word on precision before anyone reads a third decimal place.** Lineage clustering means the effective sample size is far below the row count: 1,898 *E. coli* isolates are only 219 independent families, and 414 *P. aeruginosa* isolates are 102. Bootstrapped intervals are correspondingly wide (*E. coli* CIP on genes: 0.400 [0.208, 0.647]). Differences below roughly 0.1 MCC are generally not resolvable here, and the "ties" above are ties for that reason.
+
+## What changed when it was checked
+
+Three claims in this repository were strong enough to be worth testing properly. Each test could have gone either way, and the cost of each is one script in `src/`.
+
+| Claim as first written | How it was checked | Outcome |
+|---|---|---|
+| "Fusion's real edge over a Random Forest is VME, the dangerous error." | Hold both models to the same false-alarm rate before comparing ([`src/operating_points.py`](src/operating_points.py)) | **Withdrawn.** The forest wins on 3 of 4 drugs once matched. The edge was the decision threshold. |
+| "Fusion earns its keep on meropenem, beating every single layer." | Paired, lineage-clustered bootstrap ([`src/bootstrap.py`](src/bootstrap.py)) | **Withdrawn.** +0.037 MCC [-0.046, +0.117]. Ahead in 83% of resamples is suggestive, not significant. |
+| "Fusing layers helps where no single layer holds the answer." | The same bootstrap, run on both cohorts | **Upheld, elsewhere.** Ceftazidime in *E. coli*: +0.102 [+0.044, +0.159], 100% of resamples. The project had been pointing at the wrong drug. |
+
+A fourth check belongs here even though no claim was published from it: the rule-based baseline's first run on *P. aeruginosa* scored meropenem at MCC 0.168 because `nalC_G71E`, a polymorphism carried by **94%** of the cohort, was being counted as resistance. A prevalence table caught it before any number left the machine. The corrected rule scores 0.659. See [What the prevalence check caught](#what-the-prevalence-check-caught).
 
 ## How it fits together
 
