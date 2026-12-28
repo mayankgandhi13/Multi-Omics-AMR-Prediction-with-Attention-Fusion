@@ -9,7 +9,7 @@ Can you read antibiotic resistance straight off a bacterium's DNA? This project 
 **Three headline findings, none of them "the model wins".**
 
 1. **The catalogue is hard to beat, and on *P. aeruginosa* it simply wins.** A plain lookup in the resistance gene database beats every model on gentamicin in *E. coli* (MCC 0.94 vs 0.77) and on three of the four *P. aeruginosa* drugs. No training, no folds, minutes of compute. Details in [Results](#results-the-rule-based-yardstick-amrfinderplus) and [Results](#results-the-catalogue-on-p-aeruginosa).
-2. **Fusion helps where no single layer holds the answer, and nowhere else.** With all three layers available, fusion beats its own best *single layer* on exactly one of four drugs: meropenem, whose mechanism is regulatory rather than acquired. SHAP shows why, down to the gene — and then the catalogue beats the fused model there too, 0.659 vs 0.425. Details in [Results](#results-three-layers-in-p-aeruginosa).
+2. **Fusion never convincingly beats a single layer.** Its best showing is meropenem, whose mechanism is regulatory rather than acquired, where fusing SNPs with expression leads expression alone by 0.037 MCC. A lineage-cluster bootstrap puts that gap at [-0.046, +0.117]: ahead in 83% of resamples, but not distinguishable from zero. On the other three drugs a single layer is as good or better. What *is* solid is which layer carries which drug, and SHAP explains it down to the gene. Details in [Results](#results-three-layers-in-p-aeruginosa).
 3. **The fused model's one apparent advantage was an artefact.** It looked better than a Random Forest at the dangerous error (VME). Held to the same false-alarm rate, the forest wins on three of four drugs; the edge was where the decision threshold sat. Details in [Results](#results-attention-fusion-ablation-and-shap-in-e-coli-phase-4).
 
 The pattern across both cohorts is the same: these models are worth their complexity only where resistance is **quantitative or combinatorial**, and a yes/no lookup cannot count. That is a narrow slice of the problem.
@@ -27,7 +27,9 @@ Best model against the catalogue, every drug in both cohorts, MCC on the lineage
 | *P. aeruginosa* | CIP | 0.575 (RF, expression) | **0.642** | Catalogue |
 | *P. aeruginosa* | CTZ | 0.410 (RF, expression) | **0.432** | Catalogue |
 | *P. aeruginosa* | TOB | **0.800** (RF, genes) | 0.570 | Model |
-| *P. aeruginosa* | MEM | 0.425 (fusion, SNPs+expr) | **0.659** | Catalogue |
+| *P. aeruginosa* | MEM | 0.425 (fusion, SNPs+expr)† | **0.659** | Catalogue |
+
+† Not distinguishable from expression alone (0.391); see the [bootstrap](#does-fusion-earn-its-keep).
 
 **Two wins, two ties, four losses.** The two wins are the two drugs where resistance is not a single acquired gene: ciprofloxacin needs target mutations to *stack up*, and tobramycin in *P. aeruginosa* often runs through efflux upregulation that leaves no catalogue-visible gene (the rule misses 53% of resistant isolates there). Everywhere resistance is one gene you either have or don't, the lookup is as good or better, and it takes minutes rather than GPU-hours.
 
@@ -249,6 +251,7 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 │   ├── fusion.py        # Phase 4: attention fusion of genes + SNPs
 │   ├── explain.py       # SHAP: signed per-prediction feature credit, global + per-sample
 │   ├── operating_points.py   # compare two models at the same false-alarm rate, not the same threshold
+│   ├── bootstrap.py     # lineage-clustered confidence intervals, and paired tests between variants
 │   └── ablation.py      # every non-empty subset of the omics sources, same folds
 ├── tests/               # pytest unit tests (encoding, splits, metrics, models, ablation, cohorts, explain, rule_based)
 ├── slurm/               # Explorer job scripts (setup, prepare, baselines, cnn, fusion, explain, ablation, summary, run_all, run_phase34)
@@ -269,6 +272,7 @@ Everything below is actually imported, pinned or invoked somewhere in this repo.
 | Classical ML | scikit-learn (LR, linear SVM, Random Forest, in-fold chi-squared / ANOVA selection) | [`src/baselines.py`](src/baselines.py) |
 | Explainability | SHAP (interventional TreeSHAP), matplotlib | [`src/explain.py`](src/explain.py) |
 | Error analysis | VME / ME at matched operating points | [`src/operating_points.py`](src/operating_points.py) |
+| Uncertainty | Lineage-clustered bootstrap, paired comparisons | [`src/bootstrap.py`](src/bootstrap.py) |
 | Arrays and tables | NumPy, pandas, SciPy, openpyxl, PyYAML | throughout |
 | Testing | pytest | [`tests/`](tests) |
 
@@ -390,9 +394,22 @@ All seven subsets through the same attention network, identical folds, lineage s
 | TOB | 0.897 / **0.753** | 0.708 / 0.333 | 0.820 / 0.594 | 0.899 / 0.740 | 0.897 / 0.715 | 0.815 / 0.514 | 0.888 / 0.710 |
 | MEM | 0.604 / 0.137 | 0.572 / 0.080 | 0.795 / 0.391 | 0.605 / 0.098 | 0.776 / 0.405 | 0.795 / **0.425** | 0.770 / 0.376 |
 
-**Fusion beats its own best single layer on one drug out of four.** Meropenem: `snps+rna` reaches MCC 0.425 against 0.391 for expression alone. On the other three a single layer is as good or better, and all three layers together is never the winner, which suggests the SNP branch mostly adds noise once expression is in the room.
+**Fusion leads its own best single layer on one drug out of four, and not by enough to call it.** Meropenem: `snps+rna` reaches MCC 0.425 against 0.391 for expression alone. On the other three a single layer is as good or better, and all three layers together is never the winner, which suggests the SNP branch mostly adds noise once expression is in the room.
 
-Read that win in the right frame, though. It is a win *among models*. [The catalogue below](#results-the-catalogue-on-p-aeruginosa) scores 0.659 on meropenem, well clear of every model here.
+Two things keep that lead from being a result.
+
+**It does not survive a bootstrap.** Resampling lineage families (`python -m src.bootstrap --cohort khaledi --split lineage`, 2,000 draws, full table in [`results/bootstrap_khaledi_lineage_mcc.csv`](results/bootstrap_khaledi_lineage_mcc.csv)) puts the paired gap at **+0.037 [-0.046, +0.117]**, ahead in 83% of resamples. Suggestive, not significant. The same test on the other three drugs returns gaps of -0.012, +0.013 and -0.012, all straddling zero:
+
+| Drug | Best fused vs best single | Gap | 95% CI | Verdict |
+|---|---|---|---|---|
+| CIP | `genes+rna` vs `snps` | -0.012 | [-0.119, +0.082] | Inside the noise |
+| CTZ | `genes+rna` vs `rna` | +0.013 | [-0.118, +0.095] | Inside the noise |
+| TOB | `genes+snps` vs `genes` | -0.012 | [-0.045, +0.020] | Inside the noise |
+| MEM | `snps+rna` vs `rna` | **+0.037** | [-0.046, +0.117] | Inside the noise |
+
+**And it is a lead among models anyway.** [The catalogue below](#results-the-catalogue-on-p-aeruginosa) scores 0.659 on meropenem, well clear of every model here.
+
+What the bootstrap does *not* wash out is which layer carries which drug. Expression on meropenem is 0.385 [0.248, 0.486] against the gene table's 0.176 [-0.034, 0.278]; the gene table on tobramycin is 0.769 [0.571, 0.850] against SNPs at 0.377 [0.026, 0.620]. Those gaps are real. The choice of layer matters; the fusing of layers does not.
 
 Clinical error rates for the winning variant on each drug (VME / ME): CIP `snps` 0.26 / 0.23, CTZ `rna` 0.32 / 0.33, TOB `genes` 0.25 / 0.05, MEM `snps+rna` 0.24 / 0.34. These are far worse than the *E. coli* numbers, on a cohort a fifth the size with harder drugs; nothing here is close to usable, and that is the honest read.
 
@@ -484,7 +501,8 @@ Both calls were made from biology and from a prevalence table, **without looking
 
 Worth stating in one place, so nobody has to find it in the fine print.
 
-- **The three-layer result rests on 414 isolates, and fewer per drug.** Tobramycin has 130 resistant isolates and meropenem 110 susceptible ones, split across 5 folds. The *P. aeruginosa* numbers carry much wider uncertainty than the *E. coli* ones, and no confidence intervals are reported.
+- **The three-layer result rests on 414 isolates, and fewer per drug.** Tobramycin has 130 resistant isolates and meropenem 110 susceptible ones. Confidence intervals are now reported ([`src/bootstrap.py`](src/bootstrap.py)) and they are wide: single-variant intervals span 0.2 to 0.3 MCC, so most of the differences between variants in those tables are not resolvable at this sample size. Read the layer-level findings, not the decimal places.
+- **The *E. coli* tables have no confidence intervals.** The bootstrap was run on *P. aeruginosa*, where small counts made it urgent. The *E. coli* cohort is five times larger, but "larger" is not "measured", and the same check has not been applied there.
 - **In *E. coli*, two layers, not three.** That fused model sees SNPs and gene content, both derived from the same assemblies. They are two views of one genome rather than two independent omics, which is part of why fusing them helps so little.
 - **The rule-based numbers rest on two judgement calls.** Excluding the common *nalC* substitutions and requiring *oprD* to be truncated are defensible and were made label-blind, but a different microbiologist might draw the lines elsewhere, and meropenem in particular moves a long way (MCC 0.168 to 0.659) depending on where they go. `--naive` shows the other end.
 - **The expression data was not generated under the antibiotics in question.** Khaledi et al. profiled isolates in standard growth conditions, so "efflux pump turned up" is a property of the strain, not a measured response to the drug.
@@ -537,8 +555,10 @@ Worth stating in one place, so nobody has to find it in the fine print.
 - [x] Prevalence check on every rule-based determinant, so a gene in 94% of isolates cannot quietly become a prediction
 
 **Still open, and deliberately so**
-- [ ] **Confidence intervals on the *P. aeruginosa* numbers.** With 110 susceptible meropenem isolates across 5 folds, several gaps in those tables are inside the noise. The sample size is stated wherever the numbers are; bootstrapping it would make that precise rather than change any conclusion.
-- [ ] **No external validation cohort.** Both cohorts are European convenience samples. Population structure is exactly what broke generalization in Ren et al., so this is the gap that most limits what any of this means elsewhere.
+- [x] Confidence intervals on the *P. aeruginosa* numbers ([`src/bootstrap.py`](src/bootstrap.py)) — lineage-clustered, paired against the best single layer. Every fused-vs-single gap turned out to straddle zero, meropenem's included, which softened a headline rather than confirming one.
+
+**Still open**
+- [ ] **No external validation cohort.** Both cohorts are European convenience samples. Population structure is exactly what broke generalization in Ren et al., so this is the gap that most limits what any of this means elsewhere. It needs a third cohort and a rerun of the whole pipeline, so it is a new phase rather than a loose end.
 
 **Considered and rejected**
 - ~~Delete `src/fusion.py` as redundant~~ — the ablation's `genes+snps` variant covers the same ground, but `fusion.py` produced the committed numbers in [`results/fusion/`](results/fusion) that this README quotes, and it is wired into `slurm/fusion.sbatch`, `run_phase34.sh` and the pipeline diagram. Deleting it would make published results unreproducible to save a file.
