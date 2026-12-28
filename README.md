@@ -27,7 +27,9 @@ Best model against the catalogue, every drug in both cohorts, MCC on the lineage
 | *P. aeruginosa* | CIP | 0.575 (RF, expression) | **0.642** | Catalogue |
 | *P. aeruginosa* | CTZ | 0.410 (RF, expression) | **0.432** | Catalogue |
 | *P. aeruginosa* | TOB | **0.800** (RF, genes) | 0.570 | Model |
-| *P. aeruginosa* | MEM | 0.425 (fusion, SNPs+expr) | **0.659** | Catalogue |
+| *P. aeruginosa* | MEM | 0.425 (fusion, SNPs+expr)† | **0.659** | Catalogue |
+
+† Not distinguishable from expression alone (0.391); see the [bootstrap](#does-fusion-earn-its-keep).
 
 **Two wins, two ties, four losses.** The two wins are the two drugs where resistance is not a single acquired gene: ciprofloxacin needs target mutations to *stack up*, and tobramycin in *P. aeruginosa* often runs through efflux upregulation that leaves no catalogue-visible gene (the rule misses 53% of resistant isolates there). Everywhere resistance is one gene you either have or don't, the lookup is as good or better, and it takes minutes rather than GPU-hours.
 
@@ -249,6 +251,7 @@ src/summarize.py      results/summary.csv: mean ± std per antibiotic x split x 
 │   ├── fusion.py        # Phase 4: attention fusion of genes + SNPs
 │   ├── explain.py       # SHAP: signed per-prediction feature credit, global + per-sample
 │   ├── operating_points.py   # compare two models at the same false-alarm rate, not the same threshold
+│   ├── bootstrap.py     # lineage-clustered confidence intervals, and paired tests between variants
 │   └── ablation.py      # every non-empty subset of the omics sources, same folds
 ├── tests/               # pytest unit tests (encoding, splits, metrics, models, ablation, cohorts, explain, rule_based)
 ├── slurm/               # Explorer job scripts (setup, prepare, baselines, cnn, fusion, explain, ablation, summary, run_all, run_phase34)
@@ -269,6 +272,7 @@ Everything below is actually imported, pinned or invoked somewhere in this repo.
 | Classical ML | scikit-learn (LR, linear SVM, Random Forest, in-fold chi-squared / ANOVA selection) | [`src/baselines.py`](src/baselines.py) |
 | Explainability | SHAP (interventional TreeSHAP), matplotlib | [`src/explain.py`](src/explain.py) |
 | Error analysis | VME / ME at matched operating points | [`src/operating_points.py`](src/operating_points.py) |
+| Uncertainty | Lineage-clustered bootstrap, paired comparisons | [`src/bootstrap.py`](src/bootstrap.py) |
 | Arrays and tables | NumPy, pandas, SciPy, openpyxl, PyYAML | throughout |
 | Testing | pytest | [`tests/`](tests) |
 
@@ -497,7 +501,8 @@ Both calls were made from biology and from a prevalence table, **without looking
 
 Worth stating in one place, so nobody has to find it in the fine print.
 
-- **The three-layer result rests on 414 isolates, and fewer per drug.** Tobramycin has 130 resistant isolates and meropenem 110 susceptible ones, split across 5 folds. The *P. aeruginosa* numbers carry much wider uncertainty than the *E. coli* ones, and no confidence intervals are reported.
+- **The three-layer result rests on 414 isolates, and fewer per drug.** Tobramycin has 130 resistant isolates and meropenem 110 susceptible ones. Confidence intervals are now reported ([`src/bootstrap.py`](src/bootstrap.py)) and they are wide: single-variant intervals span 0.2 to 0.3 MCC, so most of the differences between variants in those tables are not resolvable at this sample size. Read the layer-level findings, not the decimal places.
+- **The *E. coli* tables have no confidence intervals.** The bootstrap was run on *P. aeruginosa*, where small counts made it urgent. The *E. coli* cohort is five times larger, but "larger" is not "measured", and the same check has not been applied there.
 - **In *E. coli*, two layers, not three.** That fused model sees SNPs and gene content, both derived from the same assemblies. They are two views of one genome rather than two independent omics, which is part of why fusing them helps so little.
 - **The rule-based numbers rest on two judgement calls.** Excluding the common *nalC* substitutions and requiring *oprD* to be truncated are defensible and were made label-blind, but a different microbiologist might draw the lines elsewhere, and meropenem in particular moves a long way (MCC 0.168 to 0.659) depending on where they go. `--naive` shows the other end.
 - **The expression data was not generated under the antibiotics in question.** Khaledi et al. profiled isolates in standard growth conditions, so "efflux pump turned up" is a property of the strain, not a measured response to the drug.
@@ -550,8 +555,10 @@ Worth stating in one place, so nobody has to find it in the fine print.
 - [x] Prevalence check on every rule-based determinant, so a gene in 94% of isolates cannot quietly become a prediction
 
 **Still open, and deliberately so**
-- [ ] **Confidence intervals on the *P. aeruginosa* numbers.** With 110 susceptible meropenem isolates across 5 folds, several gaps in those tables are inside the noise. The sample size is stated wherever the numbers are; bootstrapping it would make that precise rather than change any conclusion.
-- [ ] **No external validation cohort.** Both cohorts are European convenience samples. Population structure is exactly what broke generalization in Ren et al., so this is the gap that most limits what any of this means elsewhere.
+- [x] Confidence intervals on the *P. aeruginosa* numbers ([`src/bootstrap.py`](src/bootstrap.py)) — lineage-clustered, paired against the best single layer. Every fused-vs-single gap turned out to straddle zero, meropenem's included, which softened a headline rather than confirming one.
+
+**Still open**
+- [ ] **No external validation cohort.** Both cohorts are European convenience samples. Population structure is exactly what broke generalization in Ren et al., so this is the gap that most limits what any of this means elsewhere. It needs a third cohort and a rerun of the whole pipeline, so it is a new phase rather than a loose end.
 
 **Considered and rejected**
 - ~~Delete `src/fusion.py` as redundant~~ — the ablation's `genes+snps` variant covers the same ground, but `fusion.py` produced the committed numbers in [`results/fusion/`](results/fusion) that this README quotes, and it is wired into `slurm/fusion.sbatch`, `run_phase34.sh` and the pipeline diagram. Deleting it would make published results unreproducible to save a file.
