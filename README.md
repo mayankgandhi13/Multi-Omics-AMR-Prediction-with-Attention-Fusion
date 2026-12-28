@@ -293,6 +293,19 @@ All on the Moradigaravand cohort (~1,900 isolates), the same folds as the Phase 
 
 The price is more false alarms (ME): fusion 0.03 / 0.04 / 0.12 / 0.12 vs RF 0.02 / 0.02 / 0.04 / 0.04 for CIP / CTX / CTZ / GEN. In other words, fusion leans towards calling "resistant" when unsure.
 
+**And that turns out to be the whole story.** Both models above are read at a threshold of 0.5, which is not a fair comparison: a model that leans towards shouting "resistant" wins VME and loses ME for free, without being any better. Holding both to the *same* false-alarm budget and only then comparing VME ([`src/operating_points.py`](src/operating_points.py), full table in [`results/operating_points_lineage.csv`](results/operating_points_lineage.csv)):
+
+| VME at matched ME | ME ≤ 0.02 | ME ≤ 0.05 | ME ≤ 0.10 |
+|---|---|---|---|
+| CIP | 0.121 / 0.125 | **0.067** / 0.095 | 0.057 / 0.057 |
+| CTX | 0.217 / **0.154** | 0.121 / **0.096** | 0.085 / **0.072** |
+| CTZ | 0.476 / **0.366** | 0.340 / **0.275** | 0.215 / **0.178** |
+| GEN | 0.405 / **0.357** | 0.247 / **0.141** | 0.156 / **0.102** |
+
+*(fusion / Random Forest; bold is the winner)*
+
+**The VME edge was the threshold, not the model.** Once both are held to the same false-alarm rate, the Random Forest is better on cefotaxime, ceftazidime and gentamicin at every budget. Only ciprofloxacin shows a genuine fusion advantage, and even that vanishes by ME ≤ 0.10. The claim this README used to make, that fusion earns its complexity through VME, does not survive the check.
+
 **Whose evidence does the lead detective trust?** Mean attention weight on genes vs SNPs (lineage split): CIP 0.73 / 0.27, CTX 0.79 / 0.21, CTZ 0.69 / 0.31, GEN 0.85 / 0.15. Genes win everywhere, GEN most of all (one acquired gene, *aac(3)-IId*, does most of the work). The weights swing between folds (up to ±0.17 for CIP), so read them as a hint, not a verdict: an attention weight says how loud each witness is, not how right.
 
 **Ablation: does each layer pull its weight?** The same network fed one source or both (lineage AUROC):
@@ -453,7 +466,7 @@ Worth stating in one place, so nobody has to find it in the fine print.
 - **In *E. coli*, two layers, not three.** That fused model sees SNPs and gene content, both derived from the same assemblies. They are two views of one genome rather than two independent omics, which is part of why fusing them helps so little.
 - **The rule-based numbers rest on two judgement calls.** Excluding the common *nalC* substitutions and requiring *oprD* to be truncated are defensible and were made label-blind, but a different microbiologist might draw the lines elsewhere, and meropenem in particular moves a long way (MCC 0.168 to 0.659) depending on where they go. `--naive` shows the other end.
 - **The expression data was not generated under the antibiotics in question.** Khaledi et al. profiled isolates in standard growth conditions, so "efflux pump turned up" is a property of the strain, not a measured response to the drug.
-- **The fusion model has not earned its complexity.** It ties a Random Forest on AUROC and loses on false alarms. Its one real edge is VME, and some of that may be a decision-threshold effect rather than a better model: a classifier that leans towards "resistant" when unsure buys VME with ME. Matching operating points before claiming the win is the next thing to do.
+- **The fusion model has not earned its complexity, and this has now been checked properly.** It ties a Random Forest on AUROC, loses on false alarms, and its apparent VME edge was a decision-threshold effect: at a matched false-alarm rate the forest wins on three of four drugs. A simpler model, trained in seconds rather than on a GPU, is the better choice on this data.
 - **Run-to-run noise is ~0.01 AUROC and ~0.1 MCC.** Any gap smaller than that in the tables above is not a result.
 - **The rule-based yardstick has no error bars.** It is scored once on every labelled isolate, while the model numbers are averages over held-out lineage folds. The comparison is indicative, not a paired test.
 - **Two cohorts, both European and both convenience samples.** Nothing here speaks to how these models behave on isolates from elsewhere, and population structure is exactly the thing that broke generalization in the original paper.
@@ -498,7 +511,7 @@ Worth stating in one place, so nobody has to find it in the fine print.
 
 **Phase 5 — what is still open**
 - [x] Rule-based yardstick (AMRFinderPlus) on the *P. aeruginosa* assemblies — [results above](#results-the-catalogue-on-p-aeruginosa); it beats the models on CIP, CTZ and MEM, and loses only on TOB
-- [ ] Matched operating points before any VME comparison, so the fusion model's VME edge can be separated from its decision threshold
+- [x] Matched operating points — done, and the VME edge did not survive it ([`src/operating_points.py`](src/operating_points.py)); only ciprofloxacin shows a real fusion advantage
 - [ ] Confidence intervals on the *P. aeruginosa* numbers, where the per-drug counts are small
 
 ## Author

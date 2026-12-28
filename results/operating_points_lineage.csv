@@ -1,0 +1,33 @@
+antibiotic,split,model,operating_point,vme,me,mean_threshold
+CIP,lineage,fusion,threshold 0.5,0.099,0.027,0.5
+CIP,lineage,fusion,ME <= 0.02,0.121,0.017,0.516
+CIP,lineage,fusion,ME <= 0.05,0.067,0.047,0.223
+CIP,lineage,fusion,ME <= 0.1,0.057,0.098,0.078
+CIP,lineage,RF,threshold 0.5,0.168,0.02,0.5
+CIP,lineage,RF,ME <= 0.02,0.125,0.014,0.496
+CIP,lineage,RF,ME <= 0.05,0.095,0.039,0.417
+CIP,lineage,RF,ME <= 0.1,0.057,0.097,0.276
+CTX,lineage,fusion,threshold 0.5,0.126,0.039,0.5
+CTX,lineage,fusion,ME <= 0.02,0.217,0.017,0.566
+CTX,lineage,fusion,ME <= 0.05,0.121,0.048,0.361
+CTX,lineage,fusion,ME <= 0.1,0.085,0.099,0.176
+CTX,lineage,RF,threshold 0.5,0.132,0.016,0.5
+CTX,lineage,RF,ME <= 0.02,0.154,0.017,0.478
+CTX,lineage,RF,ME <= 0.05,0.096,0.047,0.366
+CTX,lineage,RF,ME <= 0.1,0.072,0.099,0.245
+CTZ,lineage,fusion,threshold 0.5,0.153,0.115,0.5
+CTZ,lineage,fusion,ME <= 0.02,0.476,0.019,0.872
+CTZ,lineage,fusion,ME <= 0.05,0.34,0.047,0.684
+CTZ,lineage,fusion,ME <= 0.1,0.215,0.098,0.395
+CTZ,lineage,RF,threshold 0.5,0.27,0.044,0.5
+CTZ,lineage,RF,ME <= 0.02,0.366,0.019,0.532
+CTZ,lineage,RF,ME <= 0.05,0.275,0.047,0.457
+CTZ,lineage,RF,ME <= 0.1,0.178,0.098,0.302
+GEN,lineage,fusion,threshold 0.5,0.151,0.117,0.5
+GEN,lineage,fusion,ME <= 0.02,0.405,0.019,0.839
+GEN,lineage,fusion,ME <= 0.05,0.247,0.049,0.545
+GEN,lineage,fusion,ME <= 0.1,0.156,0.098,0.342
+GEN,lineage,RF,threshold 0.5,0.186,0.041,0.5
+GEN,lineage,RF,ME <= 0.02,0.357,0.018,0.584
+GEN,lineage,RF,ME <= 0.05,0.141,0.049,0.4
+GEN,lineage,RF,ME <= 0.1,0.102,0.096,0.29
