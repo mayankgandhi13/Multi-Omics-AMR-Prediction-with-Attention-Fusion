@@ -14,17 +14,19 @@
 # That makes it the honest yardstick for the ML models: do they beat simply
 # checking which known resistance genes an isolate carries?
 #
-#   sbatch slurm/amrfinder.sbatch
+#   sbatch slurm/amrfinder.sbatch                    # E. coli
+#   COHORT=khaledi sbatch slurm/amrfinder.sbatch     # P. aeruginosa
 #
-# 20 array tasks share the ~1,900 assemblies between them (about 95 each, a few
-# seconds apiece). Task 0 also downloads the database if it isn't there yet;
-# the others wait for it rather than all grabbing the same files at once.
+# 20 array tasks share the assemblies between them (about 95 each for E. coli's
+# ~1,900, about 21 for P. aeruginosa's 414, a few seconds apiece). Task 0 also
+# downloads the database if it isn't there yet; the others wait for it rather
+# than all grabbing the same files at once. The two cohorts share one database.
 set -eo pipefail
 source slurm/common.sh
 mkdir -p logs/amrfinder
 
-ASSEMBLIES="$MORAD_DIR/assemblies"
-OUT="$MORAD_DIR/amrfinder"
+ASSEMBLIES="$COHORT_DIR/assemblies"
+OUT="$COHORT_DIR/amrfinder"
 mkdir -p "$OUT"
 
 # One shared copy of the database. --force_update writes it fresh; a ".ready"
@@ -53,9 +55,10 @@ for ((k = I; k < ${#ALL[@]}; k += N)); do
     isolate=$(basename "$fasta" .fasta)
     out="$OUT/$isolate.tsv"
     [ -s "$out" ] && continue        # already done: skip, so a rerun only fills gaps
-    # --organism Escherichia switches on the point-mutation catalogue (gyrA, parC
-    # and friends), which is exactly what ciprofloxacin resistance needs.
-    tool amrfinder amrfinder --nucleotide "$fasta" --organism Escherichia --plus \
+    # --organism switches on that species' point-mutation catalogue (gyrA, parC
+    # and friends), which is exactly what ciprofloxacin resistance needs. For
+    # P. aeruginosa it also brings in oprD, the porin behind carbapenem resistance.
+    tool amrfinder amrfinder --nucleotide "$fasta" --organism "$AMRFINDER_ORGANISM" --plus \
         --database "$DB" --threads "$SLURM_CPUS_PER_TASK" --output "$out.partial" \
         --name "$isolate" > /dev/null
     mv "$out.partial" "$out"

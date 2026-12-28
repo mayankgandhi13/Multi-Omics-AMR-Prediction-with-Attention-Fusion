@@ -49,6 +49,9 @@ DETERMINANTS = {
     "CTX": {"CEPHALOSPORIN", "CEFOTAXIME", "CARBAPENEM"},
     "CTZ": {"CEPHALOSPORIN", "CEFTAZIDIME", "CARBAPENEM"},
     "GEN": {"GENTAMICIN"},
+    # P. aeruginosa's two extra drugs.
+    "TOB": {"TOBRAMYCIN"},
+    "MEM": {"CARBAPENEM", "MEROPENEM"},
 }
 
 # Hits that say nothing about whether *this* isolate is resistant:
@@ -61,7 +64,47 @@ DETERMINANTS = {
 #                       isolates here, so a rule that counts it calls every
 #                       single isolate cephalosporin-resistant.
 IGNORED_CLASSES = {"EFFLUX", "MULTIDRUG"}
-INTRINSIC_PREFIXES = ("BLAEC",)
+
+# Every species carries its own resistance genes from birth. Counting those is
+# the fastest way to call an entire cohort resistant, so each cohort names the
+# ones it is born with. E. coli has blaEC; P. aeruginosa has rather more, which
+# is a large part of why it is such a difficult bug.
+#   blaPDC    the chromosomal AmpC cephalosporinase, in every isolate
+#   blaOXA-50 family, the intrinsic oxacillinase
+#   fosA      intrinsic fosfomycin resistance
+#   catB7     intrinsic chloramphenicol acetyltransferase
+#   aph(3')-IIb  intrinsic, and hits kanamycin rather than tobramycin
+# The run reports how common each determinant is, so these lists can be checked
+# against the data rather than taken on faith: see `--prevalence`.
+INTRINSIC = {
+    "moradigaravand": ("BLAEC",),
+    "khaledi": ("BLAPDC", "BLAOXA-50", "FOSA", "CATB7", "APH(3')-IIB"),
+}
+
+# Two more judgement calls, both about point mutations and both specific to
+# P. aeruginosa. AMRFinderPlus reports what it finds; deciding what a finding
+# means is the microbiologist's job, and these are the calls a microbiologist
+# would make.
+#
+# BENIGN_POINTS: regulator substitutions so common in wild-type isolates that
+# they are read as natural polymorphisms rather than resistance mutations.
+# nalC_G71E turns up in 94% of this cohort, which is a gene that cannot tell
+# anyone apart, whatever the catalogue files it under.
+#
+# LOSS_OF_FUNCTION_ONLY: for these genes resistance comes from the protein
+# being *gone*, not from it being slightly different. oprD is a porin, the door
+# the carbapenem comes in through; a stop codon or a frameshift shuts the door,
+# while a single swapped amino acid usually leaves it working. Counting
+# oprD_V359L (39% of isolates, a known polymorphism) as carbapenem resistance
+# is the same error as counting an intrinsic gene.
+#
+# Both lists were chosen from biology and from the prevalence table, without
+# looking at a single phenotype label. `--naive` turns them off, so the cost of
+# each call is visible rather than asserted.
+BENIGN_POINTS = {"NALC_G71E", "NALC_S209R"}
+LOSS_OF_FUNCTION_ONLY = ("OPRD",)
+# How AMRFinderPlus spells "this protein is broken".
+BROKEN = ("TER", "FS")
 
 
 def read_hits(folder, isolates):
@@ -90,7 +133,13 @@ def _text(row, column):
     return "" if value == "NA" else value
 
 
-def row_drug_words(row):
+def _is_loss_of_function(symbol):
+    """Does this point-mutation name describe a truncated or frameshifted protein?"""
+    mutation = symbol.split("_", 1)[1] if "_" in symbol else symbol
+    return any(mark in mutation for mark in BROKEN)
+
+
+def row_drug_words(row, intrinsic=INTRINSIC["moradigaravand"], curated=True):
     """
     The drug words one hit stands for, or nothing if the hit proves nothing.
 
@@ -103,41 +152,81 @@ def row_drug_words(row):
     if cls in IGNORED_CLASSES:
         return set()
     symbol = _text(row, "element symbol") or _text(row, "gene symbol")
-    if symbol.startswith(INTRINSIC_PREFIXES):
+    if symbol.startswith(tuple(intrinsic)):
         return set()
+    if curated:
+        if symbol in BENIGN_POINTS:
+            return set()
+        if symbol.startswith(LOSS_OF_FUNCTION_ONLY) and not _is_loss_of_function(symbol):
+            return set()
     label = _text(row, "subclass") or cls
     return {word for word in label.split("/") if word}
 
 
-def labels_of(table):
+def labels_of(table, intrinsic=INTRINSIC["moradigaravand"], curated=True):
     """Every drug word a report's usable hits mention."""
     if table.empty:
         return set()
     words = set()
     for _, row in table.iterrows():
-        words |= row_drug_words(row)
+        words |= row_drug_words(row, intrinsic, curated)
     return words
 
 
-def determinant_names(table, wanted):
+def determinant_names(table, wanted, intrinsic=INTRINSIC["moradigaravand"], curated=True):
     """The gene / mutation names behind a 'resistant' call, for the audit trail."""
     if table.empty:
         return ""
     names = [str(row.get("element symbol") or row.get("gene symbol", "")).strip()
-             for _, row in table.iterrows() if row_drug_words(row) & wanted]
+             for _, row in table.iterrows() if row_drug_words(row, intrinsic, curated) & wanted]
     return ";".join(sorted(set(n for n in names if n)))
+
+
+def prevalence(hits, intrinsic, curated=True):
+    """
+    How many isolates carry each determinant, counting the ones we ignore too.
+
+    A gene in 100% of isolates predicts nothing, whatever the catalogue says it
+    does, so this is the check on the INTRINSIC list above: anything near the
+    top that is not already on it deserves a second look.
+    """
+    counts, kept = {}, {}
+    for table in hits.values():
+        if table.empty:
+            continue
+        for _, row in table.iterrows():
+            name = str(row.get("element symbol") or row.get("gene symbol", "")).strip()
+            if not name:
+                continue
+            counts[name] = counts.get(name, 0) + 1
+            if row_drug_words(row, intrinsic, curated):
+                kept[name] = kept.get(name, 0) + 1
+    rows = [{"determinant": n, "n_isolates": c, "fraction": round(c / max(len(hits), 1), 3),
+             "counted": "yes" if kept.get(n) else "no"} for n, c in counts.items()]
+    return pd.DataFrame(rows).sort_values("n_isolates", ascending=False)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dataset", default="pangenome", help="whose isolates and labels to score against")
+    ap.add_argument("--cohort", default="moradigaravand", choices=sorted(INTRINSIC),
+                    help="which study's assemblies and drugs to score")
+    ap.add_argument("--dataset", help="whose isolates and labels to score against "
+                                      "(default: the cohort's gene table)")
+    ap.add_argument("--naive", action="store_true",
+                    help="count every determinant AMRFinderPlus reports, benign polymorphisms "
+                         "and intact porins included; shows what the curation is worth")
     args = ap.parse_args()
+    if args.dataset is None:
+        args.dataset = "pangenome" if args.cohort == "moradigaravand" else "khaledi_genes"
 
     cfg = load_config()
     data = load_processed(cfg, args.dataset)
-    folder = cfg["data_dir"] / "moradigaravand" / "amrfinder"
+    intrinsic = INTRINSIC[args.cohort]
+    curated = not args.naive
+    folder = cfg["data_dir"] / args.cohort / "amrfinder"
     if not folder.exists():
-        raise FileNotFoundError(f"{folder} not found. Run slurm/amrfinder.sbatch on Explorer first.")
+        raise FileNotFoundError(f"{folder} not found. Run "
+                                f"`COHORT={args.cohort} sbatch slurm/amrfinder.sbatch` on Explorer first.")
 
     hits, missing = read_hits(folder, list(data["isolates"]))
     print(f"Read {len(hits)} AMRFinderPlus reports; {len(missing)} isolates have none and are skipped.")
@@ -146,9 +235,18 @@ def main():
 
     out = cfg["results_dir"] / "rule_based"
     out.mkdir(parents=True, exist_ok=True)
-    found = {iso: labels_of(t) for iso, t in hits.items()}
+    # One cohort keeps the plain filenames it already has; the other is prefixed.
+    prefix = "" if args.cohort == "moradigaravand" else f"{args.cohort}_"
+    if args.naive:
+        prefix += "naive_"
+    found = {iso: labels_of(t, intrinsic, curated) for iso, t in hits.items()}
 
-    for ab in cfg["antibiotics"]:
+    table = prevalence(hits, intrinsic, curated)
+    table.to_csv(out / f"{prefix}prevalence.csv", index=False)
+    print("\nMost common determinants (anything near 1.00 predicts nothing):")
+    print(table.head(12).to_string(index=False), "\n", flush=True)
+
+    for ab in [str(a) for a in data["antibiotics"]]:
         wanted = DETERMINANTS[ab]
         y, tested = get_labels(data, ab)
         keep = [i for i, iso in enumerate(data["isolates"]) if tested[i] and iso in hits]
@@ -156,14 +254,15 @@ def main():
         y_true = y[keep].astype(int)
         pred = np.array([bool(found[iso] & wanted) for iso in isolates], dtype=int)
 
-        tags = {"dataset": "rule_based", "antibiotic": ab, "split": "all",
+        tags = {"dataset": f"{prefix}rule_based", "antibiotic": ab, "split": "all",
                 "model": "AMRFinderPlus", "encoding": "known determinants", "fold": 0}
         metrics = {**tags, **score(y_true, pred.astype(float)), "n_isolates": len(y_true),
                    "n_called_R": int(pred.sum())}
-        pd.DataFrame([metrics]).to_csv(out / f"{ab}_metrics.csv", index=False)
+        pd.DataFrame([metrics]).to_csv(out / f"{prefix}{ab}_metrics.csv", index=False)
         pd.DataFrame({**tags, "isolate": isolates, "y_true": y_true, "prob": pred.astype(float),
-                      "determinants": [determinant_names(hits[iso], wanted) for iso in isolates]}
-                     ).to_csv(out / f"{ab}_predictions.csv", index=False)
+                      "determinants": [determinant_names(hits[iso], wanted, intrinsic, curated)
+                                       for iso in isolates]}
+                     ).to_csv(out / f"{prefix}{ab}_predictions.csv", index=False)
         print(f"{ab}: {len(y_true)} isolates, called R {pred.sum()} / truly R {y_true.sum()} | "
               f"MCC {metrics['mcc']:.3f}  VME {metrics['vme']:.3f}  ME {metrics['me']:.3f}", flush=True)
 
