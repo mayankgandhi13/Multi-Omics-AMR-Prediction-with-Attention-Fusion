@@ -1,0 +1,5 @@
+antibiotic,split,best_fused,best_single,metric,difference,ci_low,ci_high,fused_ahead_in,verdict
+CIP,lineage,genes+rna,snps,mcc,-0.012,-0.119,0.082,0.398,inside the noise
+CTZ,lineage,genes+rna,rna,mcc,0.013,-0.118,0.095,0.516,inside the noise
+TOB,lineage,genes+snps,genes,mcc,-0.012,-0.045,0.02,0.197,inside the noise
+MEM,lineage,snps+rna,rna,mcc,0.037,-0.046,0.117,0.834,inside the noise

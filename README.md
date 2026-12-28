@@ -9,7 +9,7 @@ Can you read antibiotic resistance straight off a bacterium's DNA? This project 
 **Three headline findings, none of them "the model wins".**
 
 1. **The catalogue is hard to beat, and on *P. aeruginosa* it simply wins.** A plain lookup in the resistance gene database beats every model on gentamicin in *E. coli* (MCC 0.94 vs 0.77) and on three of the four *P. aeruginosa* drugs. No training, no folds, minutes of compute. Details in [Results](#results-the-rule-based-yardstick-amrfinderplus) and [Results](#results-the-catalogue-on-p-aeruginosa).
-2. **Fusion helps where no single layer holds the answer, and nowhere else.** With all three layers available, fusion beats its own best *single layer* on exactly one of four drugs: meropenem, whose mechanism is regulatory rather than acquired. SHAP shows why, down to the gene — and then the catalogue beats the fused model there too, 0.659 vs 0.425. Details in [Results](#results-three-layers-in-p-aeruginosa).
+2. **Fusion never convincingly beats a single layer.** Its best showing is meropenem, whose mechanism is regulatory rather than acquired, where fusing SNPs with expression leads expression alone by 0.037 MCC. A lineage-cluster bootstrap puts that gap at [-0.046, +0.117]: ahead in 83% of resamples, but not distinguishable from zero. On the other three drugs a single layer is as good or better. What *is* solid is which layer carries which drug, and SHAP explains it down to the gene. Details in [Results](#results-three-layers-in-p-aeruginosa).
 3. **The fused model's one apparent advantage was an artefact.** It looked better than a Random Forest at the dangerous error (VME). Held to the same false-alarm rate, the forest wins on three of four drugs; the edge was where the decision threshold sat. Details in [Results](#results-attention-fusion-ablation-and-shap-in-e-coli-phase-4).
 
 The pattern across both cohorts is the same: these models are worth their complexity only where resistance is **quantitative or combinatorial**, and a yes/no lookup cannot count. That is a narrow slice of the problem.
@@ -390,9 +390,22 @@ All seven subsets through the same attention network, identical folds, lineage s
 | TOB | 0.897 / **0.753** | 0.708 / 0.333 | 0.820 / 0.594 | 0.899 / 0.740 | 0.897 / 0.715 | 0.815 / 0.514 | 0.888 / 0.710 |
 | MEM | 0.604 / 0.137 | 0.572 / 0.080 | 0.795 / 0.391 | 0.605 / 0.098 | 0.776 / 0.405 | 0.795 / **0.425** | 0.770 / 0.376 |
 
-**Fusion beats its own best single layer on one drug out of four.** Meropenem: `snps+rna` reaches MCC 0.425 against 0.391 for expression alone. On the other three a single layer is as good or better, and all three layers together is never the winner, which suggests the SNP branch mostly adds noise once expression is in the room.
+**Fusion leads its own best single layer on one drug out of four, and not by enough to call it.** Meropenem: `snps+rna` reaches MCC 0.425 against 0.391 for expression alone. On the other three a single layer is as good or better, and all three layers together is never the winner, which suggests the SNP branch mostly adds noise once expression is in the room.
 
-Read that win in the right frame, though. It is a win *among models*. [The catalogue below](#results-the-catalogue-on-p-aeruginosa) scores 0.659 on meropenem, well clear of every model here.
+Two things keep that lead from being a result.
+
+**It does not survive a bootstrap.** Resampling lineage families (`python -m src.bootstrap --cohort khaledi --split lineage`, 2,000 draws, full table in [`results/bootstrap_khaledi_lineage_mcc.csv`](results/bootstrap_khaledi_lineage_mcc.csv)) puts the paired gap at **+0.037 [-0.046, +0.117]**, ahead in 83% of resamples. Suggestive, not significant. The same test on the other three drugs returns gaps of -0.012, +0.013 and -0.012, all straddling zero:
+
+| Drug | Best fused vs best single | Gap | 95% CI | Verdict |
+|---|---|---|---|---|
+| CIP | `genes+rna` vs `snps` | -0.012 | [-0.119, +0.082] | Inside the noise |
+| CTZ | `genes+rna` vs `rna` | +0.013 | [-0.118, +0.095] | Inside the noise |
+| TOB | `genes+snps` vs `genes` | -0.012 | [-0.045, +0.020] | Inside the noise |
+| MEM | `snps+rna` vs `rna` | **+0.037** | [-0.046, +0.117] | Inside the noise |
+
+**And it is a lead among models anyway.** [The catalogue below](#results-the-catalogue-on-p-aeruginosa) scores 0.659 on meropenem, well clear of every model here.
+
+What the bootstrap does *not* wash out is which layer carries which drug. Expression on meropenem is 0.385 [0.248, 0.486] against the gene table's 0.176 [-0.034, 0.278]; the gene table on tobramycin is 0.769 [0.571, 0.850] against SNPs at 0.377 [0.026, 0.620]. Those gaps are real. The choice of layer matters; the fusing of layers does not.
 
 Clinical error rates for the winning variant on each drug (VME / ME): CIP `snps` 0.26 / 0.23, CTZ `rna` 0.32 / 0.33, TOB `genes` 0.25 / 0.05, MEM `snps+rna` 0.24 / 0.34. These are far worse than the *E. coli* numbers, on a cohort a fifth the size with harder drugs; nothing here is close to usable, and that is the honest read.
 
