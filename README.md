@@ -9,7 +9,7 @@ Can you read antibiotic resistance straight off a bacterium's DNA? This project 
 **Three headline findings, none of them "the model wins".**
 
 1. **The catalogue is hard to beat, and on *P. aeruginosa* it simply wins.** A plain lookup in the resistance gene database beats every model on gentamicin in *E. coli* (MCC 0.94 vs 0.77) and on three of the four *P. aeruginosa* drugs. No training, no folds, minutes of compute. Details in [Results](#results-the-rule-based-yardstick-amrfinderplus) and [Results](#results-the-catalogue-on-p-aeruginosa).
-2. **Fusion never convincingly beats a single layer.** Its best showing is meropenem, whose mechanism is regulatory rather than acquired, where fusing SNPs with expression leads expression alone by 0.037 MCC. A lineage-cluster bootstrap puts that gap at [-0.046, +0.117]: ahead in 83% of resamples, but not distinguishable from zero. On the other three drugs a single layer is as good or better. What *is* solid is which layer carries which drug, and SHAP explains it down to the gene. Details in [Results](#results-three-layers-in-p-aeruginosa).
+2. **Fusion earns its keep exactly once in eight drug/cohort pairs, and it is where the theory said it would.** A lineage-clustered bootstrap, paired against the best single layer, clears only **ceftazidime in *E. coli***: genes+SNPs beats genes alone by +0.102 MCC [+0.044, +0.159], ahead in 100% of 2,000 resamples. That is the one drug here where neither layer is strong on its own (genes 0.526, SNPs 0.405, fused 0.628), which is the case fusion was built for. Every other gap in both cohorts straddles zero, meropenem's included. Details in [Results](#results-attention-fusion-ablation-and-shap-in-e-coli-phase-4) and [Results](#results-three-layers-in-p-aeruginosa).
 3. **The fused model's one apparent advantage was an artefact.** It looked better than a Random Forest at the dangerous error (VME). Held to the same false-alarm rate, the forest wins on three of four drugs; the edge was where the decision threshold sat. Details in [Results](#results-attention-fusion-ablation-and-shap-in-e-coli-phase-4).
 
 The pattern across both cohorts is the same: these models are worth their complexity only where resistance is **quantitative or combinatorial**, and a yes/no lookup cannot count. That is a narrow slice of the problem.
@@ -345,6 +345,17 @@ The price is more false alarms (ME): fusion 0.03 / 0.04 / 0.12 / 0.12 vs RF 0.02
 
 SNPs carry ciprofloxacin (a target-mutation drug); genes carry the three acquired-gene drugs. Fusing both clearly helps only for CTZ. Two runs of the identical model differ by up to ~0.01 AUROC (~0.1 MCC), so smaller gaps are noise.
 
+**And that CTZ gap is the one real fusion win in this project.** A lineage-clustered bootstrap, paired against the best single layer (`python -m src.bootstrap --cohort moradigaravand --split lineage`, 2,000 draws, table in [`results/bootstrap_moradigaravand_lineage_mcc.csv`](results/bootstrap_moradigaravand_lineage_mcc.csv)):
+
+| Drug | Best fused vs best single | Gap (MCC) | 95% CI | Ahead in | Verdict |
+|---|---|---|---|---|---|
+| CIP | `genes+snps` vs `snps` | +0.046 | [-0.024, +0.170] | 86% | Inside the noise |
+| CTX | `genes+snps` vs `genes` | -0.045 | [-0.124, +0.092] | 28% | Inside the noise |
+| **CTZ** | `genes+snps` vs `genes` | **+0.102** | **[+0.044, +0.159]** | **100%** | **Real** |
+| GEN | `genes+snps` vs `genes` | +0.032 | [-0.021, +0.058] | 87% | Inside the noise |
+
+Ceftazidime is the drug where neither layer is strong alone: genes 0.526 [0.450, 0.603], SNPs 0.405 [0.291, 0.525], fused 0.628 [0.551, 0.699]. That is precisely the case the fusion model was built for, and it is the only one of eight drug/cohort pairs where it delivers. Note also how wide the single-layer intervals are even at ~1,900 isolates: CIP on genes spans 0.208 to 0.647.
+
 **SHAP: did the models learn biology?** Mostly, yes (Random Forest, top 1,000 features, interventional TreeSHAP):
 - CIP: *gyrA* D87N, *gyrA* S83L, *parC* S80I, the textbook quinolone mutations
 - CTX / CTZ: *blaCTX-M-15*, *mobQ*, *wbuC*
@@ -394,7 +405,7 @@ All seven subsets through the same attention network, identical folds, lineage s
 | TOB | 0.897 / **0.753** | 0.708 / 0.333 | 0.820 / 0.594 | 0.899 / 0.740 | 0.897 / 0.715 | 0.815 / 0.514 | 0.888 / 0.710 |
 | MEM | 0.604 / 0.137 | 0.572 / 0.080 | 0.795 / 0.391 | 0.605 / 0.098 | 0.776 / 0.405 | 0.795 / **0.425** | 0.770 / 0.376 |
 
-**Fusion leads its own best single layer on one drug out of four, and not by enough to call it.** Meropenem: `snps+rna` reaches MCC 0.425 against 0.391 for expression alone. On the other three a single layer is as good or better, and all three layers together is never the winner, which suggests the SNP branch mostly adds noise once expression is in the room.
+**Fusion leads its own best single layer on one drug out of four here, and not by enough to call it.** (The one place a fused model does clear the bar is ceftazidime in *E. coli*; see [that section](#results-attention-fusion-ablation-and-shap-in-e-coli-phase-4).) Meropenem: `snps+rna` reaches MCC 0.425 against 0.391 for expression alone. On the other three a single layer is as good or better, and all three layers together is never the winner, which suggests the SNP branch mostly adds noise once expression is in the room.
 
 Two things keep that lead from being a result.
 
@@ -502,7 +513,7 @@ Both calls were made from biology and from a prevalence table, **without looking
 Worth stating in one place, so nobody has to find it in the fine print.
 
 - **The three-layer result rests on 414 isolates, and fewer per drug.** Tobramycin has 130 resistant isolates and meropenem 110 susceptible ones. Confidence intervals are now reported ([`src/bootstrap.py`](src/bootstrap.py)) and they are wide: single-variant intervals span 0.2 to 0.3 MCC, so most of the differences between variants in those tables are not resolvable at this sample size. Read the layer-level findings, not the decimal places.
-- **The *E. coli* tables have no confidence intervals.** The bootstrap was run on *P. aeruginosa*, where small counts made it urgent. The *E. coli* cohort is five times larger, but "larger" is not "measured", and the same check has not been applied there.
+- **Even at ~1,900 isolates the intervals are wide.** The *E. coli* bootstrap puts CIP on the gene table at 0.400 [0.208, 0.647]. Lineage clustering is why: 1,898 isolates are only 219 independent families, so the effective sample size is far smaller than the row count suggests. Most single-drug comparisons in this project cannot resolve differences below about 0.1 MCC.
 - **In *E. coli*, two layers, not three.** That fused model sees SNPs and gene content, both derived from the same assemblies. They are two views of one genome rather than two independent omics, which is part of why fusing them helps so little.
 - **The rule-based numbers rest on two judgement calls.** Excluding the common *nalC* substitutions and requiring *oprD* to be truncated are defensible and were made label-blind, but a different microbiologist might draw the lines elsewhere, and meropenem in particular moves a long way (MCC 0.168 to 0.659) depending on where they go. `--naive` shows the other end.
 - **The expression data was not generated under the antibiotics in question.** Khaledi et al. profiled isolates in standard growth conditions, so "efflux pump turned up" is a property of the strain, not a measured response to the drug.
@@ -555,7 +566,7 @@ Worth stating in one place, so nobody has to find it in the fine print.
 - [x] Prevalence check on every rule-based determinant, so a gene in 94% of isolates cannot quietly become a prediction
 
 **Still open, and deliberately so**
-- [x] Confidence intervals on the *P. aeruginosa* numbers ([`src/bootstrap.py`](src/bootstrap.py)) — lineage-clustered, paired against the best single layer. Every fused-vs-single gap turned out to straddle zero, meropenem's included, which softened a headline rather than confirming one.
+- [x] Confidence intervals on **both** cohorts ([`src/bootstrap.py`](src/bootstrap.py)) — lineage-clustered, paired against the best single layer. Every *P. aeruginosa* gap straddles zero, meropenem's included. In *E. coli*, ceftazidime clears the bar at +0.102 [+0.044, +0.159], the one real fusion win in the project.
 
 **Still open**
 - [ ] **No external validation cohort.** Both cohorts are European convenience samples. Population structure is exactly what broke generalization in Ren et al., so this is the gap that most limits what any of this means elsewhere. It needs a third cohort and a rerun of the whole pipeline, so it is a new phase rather than a loose end.
