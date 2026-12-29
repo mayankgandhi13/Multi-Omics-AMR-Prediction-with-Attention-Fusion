@@ -578,8 +578,6 @@ Worth stating in one place, so nobody has to find it in the fine print.
 - [x] Rule-based yardstick (AMRFinderPlus) on the *P. aeruginosa* assemblies — [results above](#results-the-catalogue-on-p-aeruginosa); it beats the models on CIP, CTZ and MEM, and loses only on TOB
 - [x] Matched operating points — the VME edge did not survive it ([`src/operating_points.py`](src/operating_points.py)); only ciprofloxacin shows a real fusion advantage
 - [x] Prevalence check on every rule-based determinant, so a gene in 94% of isolates cannot quietly become a prediction
-
-**Still open, and deliberately so**
 - [x] Confidence intervals on **both** cohorts ([`src/bootstrap.py`](src/bootstrap.py)) — lineage-clustered, paired against the best single layer. Every *P. aeruginosa* gap straddles zero, meropenem's included. In *E. coli*, ceftazidime clears the bar at +0.102 [+0.044, +0.159], the one real fusion win in the project.
 
 **Still open**
